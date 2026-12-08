@@ -36,7 +36,7 @@ const INSTR = `(()=>{ if (window.__instr) return 1; window.__instr = 1; const K 
     if (v === g.me) M.meDeath = { t: Math.round(g.t), zone, seen: by && by !== v ? LZ.W.canSee(by, v) : null, dist: by && by !== v ? Math.round(Math.hypot(by.x - v.x, by.z - v.z)) : null, weapon: zone ? null : w, by: by ? by.name : null }; });
   wrap('removeItem', it => { const M = window.__M, g = LZ.game; if (M && Math.hypot(it.x - g.me.x, it.z - g.me.z) < 3) M.pickups++; });
   return 1; })()`;
-const MATCH = d => `(()=>{ LZ.test.setDiff(${d}); LZ.test.startGame(); LZ.test.setAutopilot(true, 1);   /* AI 플레이어 실력은 늘 보통으로 고정: 난이도는 상대 봇만 바꾼다 */
+const MATCH = d => `(()=>{ LZ.test.setDiff(${d}); LZ.test.startGame(); LZ.test.setAutopilot(true, 1); LZ.game.me.skill = { aim: .09, react: [.3, .55], see: 50 };   /* AI 플레이어는 봇보다 조금 잘 쏘는 '숙련 플레이어'로 고정: 난이도는 상대 봇만 바꾼다 */
   const g = LZ.game, me = g.me, dt = 1 / 30;
   const M = window.__M = { shots: 0, pellets: 0, hits: 0, dmgTaken: 0, zoneDmg: 0, firstFight: null, lastCombat: -99, wShots: {}, deaths: [], meDeath: null, pickups: 0, landT: null, firstGun: null, firstContact: null, combat: 0, quiet: 0, maxQuiet: 0, curve: [], stuck: 0 };
   let step = 0; const last = new Map(), still = new Map(), t0 = performance.now();
@@ -106,8 +106,13 @@ function analyze(matches, tests, errors) {
     weapons: Object.keys(wDist).length,
     stuck: avg(ok.map(m => m.stuck)),
     winRate,
-    curveOk: winRate.every(v => v != null) ? (winRate[0] >= winRate[1] && winRate[1] >= winRate[2]) : null
+    place: byD.map(a => avg(a.map(m => m.place))),
+    // 난이도 곡선은 '교전 승률' = 처치 ÷ (처치 + 총에 쓰러짐)으로 판정한다.
+    // 우승률은 판마다 1명만 우승해 우연에 흔들리고, 순위는 배틀로얄 특성상(어려운 봇끼리 빨리 줄어듦) 난이도와 거꾸로 갈 수 있다
+    duel: byD.map(a => { const k = a.reduce((s, m) => s + m.kills, 0), d = a.filter(m => m.meDeath && !m.meDeath.zone).length; return k + d ? k / (k + d) : null; }),
+    curveOk: null, curveMid: null
   };
+  if (M.duel.every(v => v != null)) { const [e, n, h] = M.duel; M.curveOk = e >= n - .03 && n >= h - .03 && e - h >= .15; M.curveMid = e > h; }
   const pct = v => v == null ? '-' : Math.round(v * 100) + '%', sec = v => v == null ? '-' : Math.round(v) + '초';
   // 판정 규칙: [이름, 묶음, 값 표시, 좋음 조건, 보통 조건, 기준 설명, 왜 중요한가, 나쁠 때 바꿀 값]
   const R = [
@@ -118,7 +123,7 @@ function analyze(matches, tests, errors) {
     ['한 판 길이', '긴장감', sec(M.dur), M.dur != null && M.dur >= 120 && M.dur <= 360, M.dur != null && M.dur >= 70 && M.dur <= 480, '2~6분 좋음 (휴대폰 짧은 판 기준)', '짧은 판은 다시 하기 쉬워 몰입이 이어진다', 'ZONES 시간 합계를 조정한다'],
     ['자기장으로 쓰러진 비율', '공정성', pct(M.zoneDeath), M.zoneDeath != null && M.zoneDeath <= .2, M.zoneDeath != null && M.zoneDeath <= .35, '전체 사망의 20% 이하 좋음', '싸워서가 아니라 자기장에 죽는 경우가 많으면 허무하다', 'ZONES 피해(4번째 값)를 낮추거나 축소 시간을 늘리고, 봇의 안전지대 이동을 더 일찍 시작한다(bots.js의 z.timer < 15)'],
     ['안 보이는 적에게 당한 비율', '공정성', pct(M.unseen), M.unseen != null && M.unseen <= .3, M.unseen != null && M.unseen <= .5, 'AI 플레이어가 총에 쓰러질 때 상대가 보이지 않은 경우 30% 이하 좋음', '어디서 맞았는지 모르고 죽으면 억울하다', '나무·덤불 차폐를 줄이거나 피격 방향 표시(hud.js)를 더 크게 한다'],
-    ['난이도 곡선', '난이도', winRate.map((v, i) => `${DIFF_NAME[i]} ${pct(v)}`).join(' · '), M.curveOk === true && winRate[1] != null && winRate[1] > 0 && winRate[1] <= .45, M.curveOk === true, 'AI 우승률이 쉬움 ≥ 보통 ≥ 어려움이고, 보통은 0~45% 사이', '난이도를 올리면 실제로 어려워져야 선택에 의미가 있다', 'DIFF의 aim(흔들림)·react(반응 시간)를 단계 사이 차이가 크게 조정한다'],
+    ['난이도 곡선', '난이도', M.duel.map((v, i) => `${DIFF_NAME[i]} ${pct(v)}`).join(' · ') + ` (우승률 ${winRate.map(pct).join('/')})`, M.curveOk === true, M.curveMid === true, 'AI 플레이어 교전 승률(처치 ÷ (처치+총에 쓰러짐))이 쉬움 ≥ 보통 ≥ 어려움이고, 쉬움과 어려움 차이 15%p 이상', '난이도를 올리면 실제로 어려워져야 선택에 의미가 있다', 'DIFF의 aim(흔들림)·react(반응 시간)를 단계 사이 차이가 크게 조정한다'],
     ['무기 다양성', '재미 요소', `${M.weapons}종 (${Object.entries(wDist).map(([k, v]) => `${k} ${v}`).join(', ') || '-'})`, M.weapons >= 4, M.weapons >= 3, '처치에 쓰인 무기 4종 이상 좋음', '한 무기만 쓰이면 고르는 재미가 없다', '많이 쓰인 무기의 dmg·rate를 조금 낮추고 덜 쓰인 무기를 올린다(config.js GUNS)'],
     ['명중률', '조작감', pct(M.accuracy), M.accuracy != null && M.accuracy >= .15 && M.accuracy <= .6, M.accuracy != null && M.accuracy >= .08 && M.accuracy <= .75, '15~60% 좋음', '너무 안 맞으면 답답하고 너무 잘 맞으면 쉽다', 'GUNS의 spread(퍼짐)를 조정한다'],
     ['멈춰 있는 봇', '안정성', M.stuck == null ? '-' : M.stuck.toFixed(1) + '명/판', M.stuck != null && M.stuck <= 1, M.stuck != null && M.stuck <= 3, '목표 없이 20초 넘게 같은 자리인 봇(잠복형 제외) 1명 이하 좋음', '봇이 벽에 끼면 판이 늘어지고 어색하다', 'bots.js의 막힘 처리(stuck)를 손본다'],

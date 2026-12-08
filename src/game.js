@@ -78,15 +78,15 @@
     if (k > lim) { z.nx = W.CX + (z.nx - W.CX) * lim / k; z.nz = W.CZ + (z.nz - W.CZ) * lim / k; }
   }
   function randomLoot() {
-    const k = U.pickW([['gun', 34], ['ammo', 24], ['armor', 15], ['band', 14], ['kit', 5], ['drink', 8]]);
+    const k = U.pickW([['gun', 42], ['ammo', 24], ['armor', 15], ['band', 14], ['kit', 5], ['drink', 8]]);
     if (k === 'gun') return { t: 'gun', gun: U.pickW([['pistol', 24], ['smg', 16], ['shotgun', 14], ['rifle', 13], ['sniper', 4]]) };
     if (k === 'ammo') { const am = U.pickW([['light', 5], ['heavy', 4], ['shell', 2]]); return { t: 'ammo', ammo: am, n: am === 'shell' ? 10 : 30 }; }
     if (k === 'armor') return { t: 'armor', lv: U.pickW([[1, 10], [2, 5], [3, 1.5]]) };
     return { t: k, n: k === 'band' ? 3 : 1 };
   }
   function spawnLoot() {
-    for (const b of W.buildings) { const n = U.ri(3, 6); for (let i = 0; i < n; i++) K.addItem(b.x + U.rr(1.2, b.w - 1.2), b.z + U.rr(1.2, b.d - 1.2), randomLoot()); }
-    for (let i = 0, tries = 0; i < 45 && tries < 2000; tries++) { const x = U.rr(0, C.WORLD), z = U.rr(0, C.WORLD); if (!W.onIsland(x, z, 10)) continue; K.addItem(x, z, randomLoot()); i++; }
+    for (const b of W.buildings) { const n = U.ri(4, 7); for (let i = 0; i < n; i++) K.addItem(b.x + U.rr(1.2, b.w - 1.2), b.z + U.rr(1.2, b.d - 1.2), randomLoot()); }
+    for (let i = 0, tries = 0; i < 60 && tries < 2000; tries++) { const x = U.rr(0, C.WORLD), z = U.rr(0, C.WORLD); if (!W.onIsland(x, z, 10)) continue; K.addItem(x, z, randomLoot()); i++; }
   }
   // 바닥 물건의 3D 모양: 새로 생긴 것만 만든다
   function syncItems(dt) {

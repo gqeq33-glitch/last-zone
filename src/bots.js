@@ -27,7 +27,8 @@
         if (best) { f.target = best; f.react = U.rr(S.react[0], S.react[1]); }
       }
       f.seeT = f.target && W.canSee(f, f.target) ? 1 : 0;
-      const outside = U.d2(f.x, f.z, z.nx, z.nz) > (z.nr * .85) ** 2 && (z.shrinking || z.timer < 15 || U.d2(f.x, f.z, z.cx, z.cz) > (z.r * .9) ** 2);
+      const outside = U.d2(f.x, f.z, z.nx, z.nz) > (z.nr * .85) ** 2 && (z.shrinking || z.timer < 25 || U.d2(f.x, f.z, z.cx, z.cz) > (z.r * .9) ** 2);
+      if (outside && f.use) f.use = null;   // 자기장 밖에서는 회복보다 이동이 먼저
       if (!f.target || !f.seeT) {
         if (outside) f.wander = { x: z.nx + U.rr(-z.nr * .4, z.nr * .4), z: z.nz + U.rr(-z.nr * .4, z.nr * .4), why: 'zone' };
         else if (f.hp < 60 && !f.use && (f.meds.kit || (f.meds.band && f.hp < 75))) K.useMed(f, f.hp < 40 && f.meds.kit ? 'kit' : f.meds.band ? 'band' : 'kit');
@@ -55,9 +56,11 @@
       mx = Math.cos(a) * fwd - Math.sin(a) * f.strafe * .8; mz = Math.sin(a) * fwd + Math.cos(a) * f.strafe * .8;
       if (f.hp < 35 && (f.meds.kit || f.meds.band)) { mx = -Math.cos(a) - Math.sin(a) * f.strafe; mz = -Math.sin(a) + Math.cos(a) * f.strafe; }
       f.react -= dt;
+      // 조준 오차는 잠시 유지한다 (매 프레임 새로 뽑으면 서로 상쇄돼 난이도 차이가 사라진다)
       const tm = Math.hypot(t.vx, t.vz) > 1.5 ? 1.4 : 1;
-      f.ang += U.angDiff(f.ang, a + (U.R() - .5) * S.aim * 2 * tm) * Math.min(1, dt * 12);
-      if (f.react <= 0 && f.cool <= 0 && f.reload <= 0 && d < C.GUNS[g.type].range * .95 && Math.abs(U.angDiff(f.ang, a)) < .3) K.fire(f);
+      f.aimT = (f.aimT || 0) - dt; if (f.aimT <= 0) { f.aimOff = (U.R() - .5) * 2 * S.aim; f.aimT = U.rr(.4, .9); }
+      f.ang += U.angDiff(f.ang, a + (f.aimOff || 0) * tm) * Math.min(1, dt * 12);
+      if (f.react <= 0 && f.cool <= 0 && f.reload <= 0 && d < C.GUNS[g.type].range * .95 && Math.abs(U.angDiff(f.ang, a)) < .3 + S.aim) K.fire(f);
     } else if (f.target && !f.seeT && g) {
       mx = f.target.x - f.x; mz = f.target.z - f.z; f.ang = Math.atan2(mz, mx);
       if (U.R() < dt * Y.chase) f.target = null;
@@ -65,7 +68,7 @@
       mx = f.wander.x - f.x; mz = f.wander.z - f.z; const l = Math.hypot(mx, mz);
       if (l < .8) { mx = mz = 0; if (f.wander.why !== 'zone') f.wander = null; } else f.ang += U.angDiff(f.ang, Math.atan2(mz, mx)) * Math.min(1, dt * 6);
     }
-    if (f.hitWall) { f.stuck += dt; if (f.stuck > .5) { const a = Math.atan2(mz, mx) + (U.R() < .5 ? 1.6 : -1.6); f.wander = { x: f.x + Math.cos(a) * 10, z: f.z + Math.sin(a) * 10, why: f.wander?.why || 'roam' }; f.stuck = 0; } } else f.stuck = Math.max(0, f.stuck - dt);
+    if (f.hitWall) { f.stuck += dt; if (f.stuck > .5) { f.stuckN = (f.stuckN || 0) + 1; if (f.stuckN >= 3) { f.wander = { x: z.cx + U.rr(-z.r * .4, z.r * .4), z: z.cz + U.rr(-z.r * .4, z.r * .4), why: 'roam' }; f.stuckN = 0; f.target = f.seeT ? f.target : null; } else { const a = Math.atan2(mz, mx) + (U.R() < .5 ? 1.9 : -1.9); f.wander = { x: f.x + Math.cos(a) * 14, z: f.z + Math.sin(a) * 14, why: f.wander?.why || 'roam' }; } f.stuck = 0; } } else { f.stuck = Math.max(0, f.stuck - dt); if (f.stuck === 0) f.stuckN = 0; }
     K.move(f, mx, mz, dt);
   };
 })();

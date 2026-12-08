@@ -2,7 +2,7 @@
 // 라스트 존 3D — 모든 조정 값은 이 파일에서 바꾼다. (단위: 미터, 초)
 window.LZ = window.LZ || {};
 LZ.CFG = {
-  WORLD: 400, ISLAND: 170, PLAYERS: 16, BODY: .45, SPEED: 5.2,
+  WORLD: 400, ISLAND: 150, PLAYERS: 16, BODY: .45, SPEED: 5.2,
   // 무기: 피해, 연사 간격, 탄창, 장전 시간, 퍼짐(라디안), 탄속(m/s), 사거리(m), 탄 종류, 산탄 수, 반동(카메라 흔들림), 모양 색
   GUNS: {
     pistol:  { name: '권총',     dmg: 19, rate: .26,  mag: 12, rel: 1.2, spread: .05,  speed: 95,  range: 45,  ammo: 'light', pellets: 1, kick: .15, color: 0x8a8f96 },
@@ -17,11 +17,12 @@ LZ.CFG = {
   ARMOR_COLOR: [0, 0x7fb6e6, 0xa27fe6, 0xe6b34d],
   MEDS: { band: { name: '붕대', t: 2.6, heal: 15, cap: 75, max: 10 }, kit: { name: '구급상자', t: 5.5, heal: 100, cap: 100, max: 3 }, drink: { name: '에너지 음료', t: 3, boost: 45, max: 4 } },
   // 자기장: [대기, 축소 시간, 다음 반지름, 초당 피해]
-  ZONES: [[45, 25, 110, 1], [30, 20, 62, 2], [25, 18, 32, 4], [20, 15, 13, 7], [12, 15, 0, 12]],
-  ZONE_START: 240,
+  ZONES: [[30, 25, 100, .7], [24, 20, 56, 1.4], [20, 18, 30, 3], [16, 15, 12, 6], [12, 15, 0, 10]],
+  ZONE_START: 215,
   PLANE: { dur: 20, alt: 60 }, CHUTE: 5,
   // 난이도: 봇 조준 흔들림, 반응 시간, 시야, 체력 배수
-  DIFF: [{ name: '쉬움', aim: .2, react: [.6, 1.0], see: 40 }, { name: '보통', aim: .11, react: [.35, .7], see: 48 }, { name: '어려움', aim: .06, react: [.2, .45], see: 56 }],
+  // aim: 조준 오차 최대(라디안, 0.4~0.9초마다 새로 정함), rate: 발사 간격 배수(클수록 느리게 쏨)
+  DIFF: [{ name: '쉬움', aim: .3, react: [.85, 1.35], see: 38, rate: 1.6 }, { name: '보통', aim: .2, react: [.5, .9], see: 46, rate: 1.35 }, { name: '어려움', aim: .07, react: [.22, .48], see: 56, rate: 1 }],
   // 봇 성격: 선호 거리 배수, 시야 보너스, 놓친 적 포기 확률/초, 자리 지키기
   STYLES: { rush: { name: '돌격형', range: .55, see: -5, chase: .08, hold: 0 }, balanced: { name: '균형형', range: 1, see: 0, chase: .3, hold: 0 }, camper: { name: '잠복형', range: 1.45, see: 12, chase: 1.2, hold: .75 } },
   PREF_RANGE: { pistol: 18, smg: 14, shotgun: 8, rifle: 28, sniper: 50 },

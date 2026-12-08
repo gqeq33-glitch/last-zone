@@ -91,7 +91,7 @@
     const g = K.curGun(f); if (!g) return;
     const S = C.GUNS[g.type];
     if (g.mag <= 0) { K.startReload(f); f.cool = .2; return; }
-    g.mag--; f.cool = S.rate; f.use = null;
+    g.mag--; f.cool = S.rate * (f.bot && f.skill && f.skill.rate ? f.skill.rate : 1); f.use = null;
     const moving = Math.hypot(f.vx, f.vz) > 1 ? 1.5 : 1, mx = f.x + Math.cos(f.ang) * (f.r + .55), mz = f.z + Math.sin(f.ang) * (f.r + .55), my = f.y + 1.3;
     for (let i = 0; i < S.pellets; i++) {
       const a = f.ang + (U.R() - .5) * 2 * S.spread * moving, sp = S.speed * (S.pellets > 1 ? U.rr(.85, 1.1) : 1);
