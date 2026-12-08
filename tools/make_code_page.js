@@ -103,10 +103,7 @@ document.addEventListener('click', async e => {
   if (d) { const i = +d.dataset.dl, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([src(i)], { type: 'text/plain;charset=utf-8' })); a.download = FILES[i].split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
   if (f) { const p = document.getElementById('p' + f.dataset.fold); p.classList.toggle('fold'); f.textContent = p.classList.contains('fold') ? '펼치기' : '접기'; }
 });
-const all = () => FILES.map((f, i) => '/* ==================== ' + f + ' ==================== */
-' + src(i)).join('
-
-');
+const all = () => FILES.map((f, i) => '/* ==================== ' + f + ' ==================== */\\n' + src(i)).join('\\n\\n');
 document.getElementById('copyAll').addEventListener('click', async e => { const b = e.currentTarget, ok = await copy(all()); b.textContent = ok ? '전체 복사됨 ✓' : '복사 실패'; b.classList.toggle('done', ok); toast(ok ? '파일 ' + FILES.length + '개를 한번에 복사했어요' : '복사하지 못했어요'); setTimeout(() => { b.textContent = '전체 한번에 복사'; b.classList.remove('done'); }, 2000); });
 document.getElementById('dlAll').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([all()], { type: 'text/plain;charset=utf-8' })); a.download = 'last-zone-all-code.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
 let folded = false;
@@ -114,5 +111,8 @@ document.getElementById('foldAll').addEventListener('click', () => { folded = !f
 document.getElementById('q').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.file').forEach(s => { const hit = !q || s.dataset.name.includes(q) || s.querySelector('code').textContent.toLowerCase().includes(q); s.classList.toggle('hide', !hit); }); });
 </script>
 </body></html>`;
+// 페이지 안 스크립트의 문법을 미리 검사한다 (깨진 채로 올라가면 복사 버튼이 모두 멈춘다)
+const pageJs = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+try { new Function(pageJs); } catch (e) { console.error('code.html 스크립트 문법 오류: ' + e.message); process.exit(1); }
 fs.writeFileSync(path.join(root, 'code.html'), html);
 console.log(`code.html 만듦: 파일 ${items.length}개, ${total}줄, ${(Buffer.byteLength(html) / 1024).toFixed(0)}KB${missing.length ? ' (없는 파일: ' + missing.join(', ') + ')' : ''}`);
