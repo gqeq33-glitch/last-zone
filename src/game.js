@@ -157,9 +157,22 @@
       // 마우스 조준: 화면 좌표를 캐릭터 가슴 높이의 평면에 비춰 바라볼 곳을 찾는다
       ndc.set(I.mouse.x / innerWidth * 2 - 1, -(I.mouse.y / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
       aimPlane.constant = -(f.y + 1.3); if (ray.ray.intersectPlane(aimPlane, hitP)) f.ang = Math.atan2(hitP.z - f.z, hitP.x - f.x);
+      // 마우스가 적의 몸 가까이(화면 30px 안)에 있으면 그 적을 정확히 겨눈다 (언덕 위·아래 높이 차로 빗나가지 않게)
+      const t = mouseTarget(f); if (t) f.ang = Math.atan2(t.z - f.z, t.x - f.x);
       fire = I.mouse.down;
     } else if (Math.hypot(mx, mz) > .2) f.ang = Math.atan2(mz, mx);
     if (fire && f.cool <= 0 && f.reload <= 0 && K.curGun(f)) K.fire(f);
+  }
+  const chest = new T.Vector3();
+  function mouseTarget(f) {
+    let best = null, bd = 30 * 30;
+    for (const o of LZ.game.fighters) {
+      if (o === f || !o.alive || o.state !== 'ground' || U.d2(f.x, f.z, o.x, o.z) > 90 * 90) continue;
+      chest.set(o.x, o.y + 1.1, o.z).project(camera); if (chest.z > 1) continue;
+      const sx = (chest.x * .5 + .5) * innerWidth, sy = (-chest.y * .5 + .5) * innerHeight, d = (sx - LZ.I.mouse.x) ** 2 + (sy - LZ.I.mouse.y) ** 2;
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
   }
   // 휴대폰 조준 보정: 조준 방향 12도 안의 보이는 적에게 살짝 붙는다
   function assist(f, a) {

@@ -6,7 +6,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 exports.sleep = sleep;
 exports.findChrome = () => process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => fs.existsSync(p));
-exports.serve = root => new Promise(res => {
+exports.serve = dir => new Promise(res => {
+  const root = path.resolve(dir);
   const srv = http.createServer((q, s) => {
     const rel = decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/^[/]+/, '') || 'index.html', f = path.join(root, rel);
     if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }

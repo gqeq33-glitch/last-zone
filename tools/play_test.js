@@ -66,6 +66,8 @@ server.listen(0, '127.0.0.1', async () => {
         let p = await b.ev(proj); await b.mouse('mouseMoved', p.x, p.y); await b.mouse('mousePressed', p.x, p.y);
         for (let k = 0; k < 10; k++) { await sleep(110); p = await b.ev(proj); await b.mouse('mouseMoved', p.x, p.y); if (k === 4) await b.shot(`${tag}_3_사격`); }
         await b.mouse('mouseReleased', p.x, p.y);
+        // 화면 없는 크롬은 첫 클릭 때 입력이 초기화될 때가 있어, 한 발도 안 나갔으면 한 번 더 누른다
+        if ((await b.ev('LZ.game.me.guns[LZ.game.me.cur].mag')) >= 30) { p = await b.ev(proj); await b.mouse('mouseMoved', p.x, p.y); await b.mouse('mousePressed', p.x, p.y); for (let k = 0; k < 8; k++) { await sleep(110); p = await b.ev(proj); await b.mouse('mouseMoved', p.x, p.y); } await b.mouse('mouseReleased', p.x, p.y); }
       } else {
         await b.touch('touchStart', [{ x: 280, y: 520, id: 2 }]); await b.touch('touchMove', [{ x: 340, y: 520, id: 2 }]); await sleep(500); await b.shot(`${tag}_3_사격`); await sleep(600); await b.touch('touchEnd', []);
       }
