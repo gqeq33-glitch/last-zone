@@ -8,7 +8,10 @@
     "test": "node tools/play_test.js",
     "manager": "node tools/ai_manager.js",
     "manager:quick": "node tools/ai_manager.js --skip-tests --matches 3",
-    "code-page": "node tools/make_code_page.js"
+    "code-page": "node tools/make_onefile.js && node tools/make_code_page.js",
+    "onefile": "node tools/make_onefile.js"
   },
-  "engines": { "node": ">=22" }
+  "engines": {
+    "node": ">=22"
+  }
 }

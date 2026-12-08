@@ -5,7 +5,8 @@
 - 휴대폰·PC 웹 주소: https://gqeq33-glitch.github.io/last-zone/
 - 기술: three.js r128(`vendor/three.min.js`, MIT) + 순수 JavaScript. 빌드·설치·계정·API 키 없음.
 - 예전 2D 판은 `legacy-2d.html`에 그대로 보관.
-- 전체 코드 보기·복사: https://gqeq33-glitch.github.io/last-zone/code.html (파일마다 복사·받기·검색). 코드를 바꾼 뒤 `npm run code-page`로 다시 만든다.
+- 전체 코드 보기·복사: https://gqeq33-glitch.github.io/last-zone/code.html (파일마다 복사·받기·검색, 맨 위 **전체 한번에 복사**·**전체 받기**). 코드를 바꾼 뒤 `npm run code-page`로 다시 만든다.
+- 한 파일 판: https://gqeq33-glitch.github.io/last-zone/last-zone-onefile.html — three.js·화면 꾸밈·게임 코드가 HTML 하나에 다 들어 있어, 받아서 더블클릭하면 인터넷 없이 실행된다 (`npm run onefile`, `npm run code-page`가 함께 다시 만든다).
 
 ## 실행
 - 웹 주소를 열거나, `index.html`을 크롬·엣지로 직접 엽니다(일반 스크립트라 file://에서도 동작).

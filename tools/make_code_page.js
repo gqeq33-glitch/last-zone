@@ -28,6 +28,7 @@ const FILES = [
   ['도구', 'tools/serve.js', '내 컴퓨터에서 게임을 여는 작은 서버 (http://127.0.0.1:8090)'],
   ['도구', 'tools/make_icons.js', '앱 아이콘 그리기'],
   ['도구', 'tools/make_code_page.js', '이 코드 복사 페이지를 만드는 도구'],
+  ['도구', 'tools/make_onefile.js', '게임 전체를 HTML 파일 하나로 묶는 도구 (last-zone-onefile.html)'],
   ['도구', 'tools/play_test_2d.js', '예전 2D 판 시험'],
   ['자동 실행·설정', '.github/workflows/ai-manager.yml', 'GitHub에 올릴 때마다·매주 월요일 AI 매니저 자동 실행'],
   ['자동 실행·설정', 'package.json', '실행 명령 모음 (npm run manager 등)'],
@@ -72,10 +73,11 @@ code span::before{counter-increment:ln;content:counter(ln);display:inline-block;
 .hide{display:none}.note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--btn);color:#fff;padding:8px 16px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}
 </style></head><body>
-<header><div class="wrap"><div class="hrow"><h1><span>라스트 존</span> 전체 코드</h1><input type="search" id="q" placeholder="파일 이름이나 코드 내용 검색" aria-label="검색"><button class="ghost" id="foldAll">모두 접기/펼치기</button></div>
+<header><div class="wrap"><div class="hrow"><h1><span>라스트 존</span> 전체 코드</h1><input type="search" id="q" placeholder="파일 이름이나 코드 내용 검색" aria-label="검색"><button id="copyAll">전체 한번에 복사</button><button class="ghost" id="dlAll">전체 받기</button><button class="ghost" id="foldAll">모두 접기/펼치기</button></div>
 <div class="dim">파일 ${items.length}개 · ${total.toLocaleString('ko-KR')}줄${commit ? ` · 커밋 ${commit}` : ''} · ${new Date().toLocaleDateString('ko-KR')} 생성 · 각 파일의 <b>복사</b>를 누르면 그 파일 전체가 복사돼요</div></div></header>
 <main class="wrap">
-<div class="note">게임 실행: <a href="./">./ (라스트 존)</a> · 저장소: <a href="https://github.com/gqeq33-glitch/last-zone">github.com/gqeq33-glitch/last-zone</a><br>
+<div class="note"><b>한 번에 받기</b> · <a href="last-zone-onefile.html" download>한 파일 게임 받기 (last-zone-onefile.html)</a> — three.js까지 모두 들어 있어 이 파일 하나만 더블클릭하면 인터넷 없이 실행돼요. · 위의 <b>전체 한번에 복사</b>는 아래 파일 ${items.length}개를 파일 이름 표시와 함께 하나로 이어 붙여 복사해요.</div>
+<div class="note" style="margin-top:8px">게임 실행: <a href="./">./ (라스트 존)</a> · 저장소: <a href="https://github.com/gqeq33-glitch/last-zone">github.com/gqeq33-glitch/last-zone</a><br>
 three.js 본체(<code style="display:inline">vendor/three.min.js</code>, r128, MIT)는 남이 만든 600KB 파일이라 여기 넣지 않았어요. 필요하면 <a href="vendor/three.min.js" download>파일 받기</a> 또는 저장소에서 받으세요. 아이콘 그림 파일도 빠져 있어요(<code style="display:inline">tools/make_icons.js</code>로 다시 만들 수 있음).${missing.length ? `<br>없는 파일: ${missing.map(esc).join(', ')}` : ''}</div>
 <nav class="toc" aria-label="파일 목록">${groups.map(g => `<div><b>${esc(g)}</b>${items.filter(x => x.group === g).map(x => `<div><a href="#f${x.i}">${esc(x.f)}</a> <span class="dim">${x.lines}줄</span></div>`).join('')}</div>`).join('')}</nav>
 ${items.map(x => `<section class="file" id="f${x.i}" data-name="${esc(x.f.toLowerCase())}">
@@ -101,6 +103,12 @@ document.addEventListener('click', async e => {
   if (d) { const i = +d.dataset.dl, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([src(i)], { type: 'text/plain;charset=utf-8' })); a.download = FILES[i].split('/').pop(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
   if (f) { const p = document.getElementById('p' + f.dataset.fold); p.classList.toggle('fold'); f.textContent = p.classList.contains('fold') ? '펼치기' : '접기'; }
 });
+const all = () => FILES.map((f, i) => '/* ==================== ' + f + ' ==================== */
+' + src(i)).join('
+
+');
+document.getElementById('copyAll').addEventListener('click', async e => { const b = e.currentTarget, ok = await copy(all()); b.textContent = ok ? '전체 복사됨 ✓' : '복사 실패'; b.classList.toggle('done', ok); toast(ok ? '파일 ' + FILES.length + '개를 한번에 복사했어요' : '복사하지 못했어요'); setTimeout(() => { b.textContent = '전체 한번에 복사'; b.classList.remove('done'); }, 2000); });
+document.getElementById('dlAll').addEventListener('click', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([all()], { type: 'text/plain;charset=utf-8' })); a.download = 'last-zone-all-code.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); });
 let folded = false;
 document.getElementById('foldAll').addEventListener('click', () => { folded = !folded; document.querySelectorAll('pre').forEach(p => p.classList.toggle('fold', folded)); document.querySelectorAll('[data-fold]').forEach(b => b.textContent = folded ? '펼치기' : '접기'); });
 document.getElementById('q').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); document.querySelectorAll('.file').forEach(s => { const hit = !q || s.dataset.name.includes(q) || s.querySelector('code').textContent.toLowerCase().includes(q); s.classList.toggle('hide', !hit); }); });
