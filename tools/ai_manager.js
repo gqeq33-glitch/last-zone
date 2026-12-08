@@ -149,7 +149,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,"Malg
 h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 10px}.dim{color:var(--dim)}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
 .top{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.top b{display:block;font-size:26px}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:600}
-.good{color:var(--good);font-weight:700}.mid{color:var(--mid);font-weight:700}.bad{color:var(--bad);font-weight:700}
+td.good,td.mid,td.bad,th{white-space:nowrap}.good{color:var(--good);font-weight:700}.mid{color:var(--mid);font-weight:700}.bad{color:var(--bad);font-weight:700}
 .bar{height:10px;background:var(--c1);border-radius:5px}.wrap{overflow-x:auto}svg{width:100%;max-width:640px;height:auto}
 </style></head><body><main>
 <h1>AI 매니저 보고서 — 라스트 존</h1><p class="dim">${esc(new Date(started).toLocaleString('ko-KR'))} 실행 · AI가 난이도마다 ${PER}판, 총 ${play.matches.length}판을 직접 플레이한 기록</p>
