@@ -82,7 +82,7 @@ server.listen(0, '127.0.0.1', async () => {
       ok(`${tag} 붕대 회복`, hl.hp >= 54 && hl.band === 1, JSON.stringify(hl));
       const sw = await b.ev(`(()=>{ const me=LZ.game.me; me.guns=[{type:'rifle',mag:30},{type:'shotgun',mag:5}]; me.cur=0; LZ.test.press('swap'); return me.cur; })()`);
       ok(`${tag} 무기 교체`, sw === 1);
-      const ar = await b.ev(`(()=>{ const G=LZ.game, me=G.me, p=${OPEN}; me.x=p.x; me.z=p.z; me.hp=100; me.armor=2; me.armorHp=150; const e=G.fighters.find(f=>f.bot&&f.alive); e.state='ground'; e.guns=[{type:'rifle',mag:30},null]; e.cur=0; e.x=me.x+10; e.z=me.z; e.target=me; e.react=0; for(let i=0;i<120&&me.hp>=100&&me.armorHp>=150;i++) LZ.test.update(1/30); const r={ hp: Math.round(me.hp), armor: Math.round(me.armorHp) }; e.guns=[null,null]; e.target=null; me.hp=100; return r; })()`);
+      const ar = await b.ev(`(()=>{ const G=LZ.game, me=G.me, p=${OPEN}; me.x=p.x; me.z=p.z; me.hp=100; me.armor=2; me.armorHp=150; const e=G.fighters.find(f=>f.bot&&f.alive); e.state='ground'; e.skill=LZ.CFG.DIFF[2]; e.guns=[{type:'rifle',mag:30},null]; e.cur=0; e.x=me.x+10; e.z=me.z; e.target=me; e.react=0; for(let i=0;i<240&&me.hp>=100&&me.armorHp>=150;i++) LZ.test.update(1/30); const r={ hp: Math.round(me.hp), armor: Math.round(me.armorHp) }; e.guns=[null,null]; e.target=null; me.hp=100; return r; })()`);
       ok(`${tag} 적이 조준·사격 → 내 체력·조끼 감소`, ar.hp < 100 || ar.armor < 150, JSON.stringify(ar));
       // 끝까지: 나는 무적, 자기장·봇끼리 싸움으로 줄어드는지
       const mid = await b.ev(`(()=>{ const G=LZ.game, me=G.me; let maxPhase=0; for(let i=0;i<30*360;i++){ me.hp=1e9; if(G.over) break; LZ.test.update(1/30); me.x=G.zone.cx; me.z=G.zone.cz; maxPhase=Math.max(maxPhase,G.zone.phase); if(G.alive<=1) break; } me.hp=100; return { alive: G.alive, phase: maxPhase, r: Math.round(G.zone.r), t: Math.round(G.t) }; })()`);
@@ -98,7 +98,7 @@ server.listen(0, '127.0.0.1', async () => {
       const dup = await b.ev(`(()=>{ const G=LZ.game; for(const f of G.fighters) if(f.state!=='ground'){ f.state='ground'; } const me=G.me; me.guns=[{type:'rifle',mag:3},{type:'smg',mag:30}]; me.cur=0; me.ammo.heavy=60; let n=0; const orig=LZ.K.startReload; LZ.K.startReload=f=>{ if(!f.bot) n++; return orig(f); }; window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyR'})); window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyR'})); LZ.K.startReload=orig; return n; })()`);
       ok(`${tag} 재시작 뒤 입력 중복 없음`, dup === 1, '장전 호출 ' + dup + '번');
       // 탈락 흐름
-      await b.ev(`(()=>{ const G=LZ.game, p=${OPEN}; G.me.x=p.x; G.me.z=p.z; G.me.hp=1; G.me.armor=0; const e=G.fighters[1]; e.state='ground'; e.guns=[{type:'rifle',mag:30},null]; e.cur=0; e.x=G.me.x+8; e.z=G.me.z; e.target=G.me; e.react=0; for(let i=0;i<150&&G.me.alive;i++) LZ.test.update(1/30); for(let i=0;i<60;i++) LZ.test.update(1/30); return 1; })()`);
+      await b.ev(`(()=>{ const G=LZ.game, p=${OPEN}; G.me.x=p.x; G.me.z=p.z; G.me.hp=1; G.me.armor=0; const e=G.fighters[1]; e.state='ground'; e.skill=LZ.CFG.DIFF[2]; e.guns=[{type:'rifle',mag:30},null]; e.cur=0; e.x=G.me.x+8; e.z=G.me.z; e.target=G.me; e.react=0; for(let i=0;i<450&&G.me.alive;i++) LZ.test.update(1/30); for(let i=0;i<60;i++) LZ.test.update(1/30); return 1; })()`);
       await sleep(400);
       const lost = await b.ev(`({ shown: !document.getElementById('result').hidden, title: document.getElementById('resTitle').textContent, alive: LZ.game.me.alive })`);
       ok(`${tag} 탈락 → 결과 화면`, lost.shown && !lost.alive && /탈락|상위권/.test(lost.title), JSON.stringify(lost));

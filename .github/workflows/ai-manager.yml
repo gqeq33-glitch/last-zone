@@ -1,5 +1,5 @@
 # AI 매니저: 게임 파일이 바뀌어 올라올 때마다, 그리고 매주 월요일 아침에 자동으로
-# ① 기능 시험으로 오류 점검 ② AI 자동 플레이 30판 ③ 재미 지표 분석을 하고 보고서를 남긴다.
+# ① 기능 시험으로 오류 점검 ② AI 자동 플레이 90판 ③ 재미 지표 분석을 하고 보고서를 남긴다.
 # 결과 보기: GitHub 저장소 → Actions → "AI 매니저" → 실행 기록 → 요약(Summary)과 ai-manager-report 파일
 name: AI 매니저
 on:
@@ -12,7 +12,7 @@ on:
     inputs:
       matches:
         description: '난이도마다 AI가 플레이할 판 수'
-        default: '10'
+        default: '30'
 permissions:
   contents: read
 jobs:
@@ -27,7 +27,7 @@ jobs:
       - name: 크롬 확인
         run: google-chrome --version
       - name: AI 매니저 실행 (오류 점검 + AI 자동 플레이 + 재미 분석)
-        run: node tools/ai_manager.js --matches "${{ github.event.inputs.matches || '10' }}"
+        run: node tools/ai_manager.js --matches "${{ github.event.inputs.matches || '30' }}"
       - name: 보고서 올리기
         if: always()
         uses: actions/upload-artifact@v4

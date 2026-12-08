@@ -1,6 +1,6 @@
 // AI 매니저: 게임을 실제로 실행해 ① 오류를 점검하고 ② AI가 직접 여러 판을 플레이한 기록으로 ③ 재미 지표를 분석해 보고서를 만든다.
 // 실행: node tools/ai_manager.js [--matches 3] [--out reports] [--skip-tests]
-//   --matches  난이도마다 AI가 플레이할 판 수 (기본 10 → 쉬움·보통·어려움 합 30판)
+//   --matches  난이도마다 AI가 플레이할 판 수 (기본 30 → 쉬움·보통·어려움 합 90판. 적으면 우연에 크게 흔들린다)
 //   --skip-tests  기능 시험(tools/play_test.js)을 건너뛴다
 // 결과: <out>/ai-manager-latest.html · .md · .json 과 날짜별 사본. 오류가 있으면 종료 코드 1.
 // 주의: "재미"는 사람이 아니라 AI 플레이 기록에서 계산한 추정치다. 실제 사람의 느낌은 직접 해 봐야 안다.
@@ -10,7 +10,7 @@ const { spawnSync } = require('node:child_process');
 const B = require('./lib/browser');
 const root = path.join(__dirname, '..');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : (process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : true); };
-const PER = Math.max(1, +arg('matches', 10) || 10), OUT = path.resolve(root, String(arg('out', 'reports'))), SKIP = !!arg('skip-tests', false);
+const PER = Math.max(1, +arg('matches', 30) || 30), OUT = path.resolve(root, String(arg('out', 'reports'))), SKIP = !!arg('skip-tests', false);
 const DIFF_NAME = ['쉬움', '보통', '어려움'];
 fs.mkdirSync(OUT, { recursive: true });
 const log = (...a) => console.log(...a);
