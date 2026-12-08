@@ -73,12 +73,12 @@
   };
   // 지나가며 자동으로 줍기 (탄약·회복·더 좋은 조끼·빈 칸 무기). 무기 바꾸기와 상자는 버튼(F)
   K.autoPickup = f => {
-    const g = G(); if (!f.bot) g.prompt = null;
+    const g = G(), human = !f.bot && !g.autopilot; if (human) g.prompt = null;
     for (let i = g.items.length - 1; i >= 0; i--) {
       const it = g.items[i]; if (U.d2(f.x, f.z, it.x, it.z) > 1.6 * 1.6) continue;
       const full = f.guns[0] && f.guns[1];
       if (it.t === 'box' || (it.t === 'gun' && full)) {
-        if (!f.bot) { g.prompt = it; continue; }
+        if (human) { g.prompt = it; continue; }
         if (it.t === 'box') { if (take(f, it, true) === true) K.removeItem(it); }
         else { const worst = C.GUN_RANK[f.guns[0].type] <= C.GUN_RANK[f.guns[1].type] ? 0 : 1; if (C.GUN_RANK[it.gun] > C.GUN_RANK[f.guns[worst].type]) { const old = f.guns[worst]; f.guns[worst] = { type: it.gun, mag: it.mag ?? C.GUNS[it.gun].mag }; K.removeItem(it); K.addItem(f.x, f.z + 1, { t: 'gun', gun: old.type, mag: old.mag }); } }
         continue;

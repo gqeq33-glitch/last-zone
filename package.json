@@ -1,0 +1,13 @@
+{
+  "name": "last-zone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "라스트 존 - 3D 배틀로얄 웹게임 (three.js r128)",
+  "scripts": {
+    "serve": "node tools/serve.js",
+    "test": "node tools/play_test.js",
+    "manager": "node tools/ai_manager.js",
+    "manager:quick": "node tools/ai_manager.js --skip-tests --matches 3"
+  },
+  "engines": { "node": ">=22" }
+}

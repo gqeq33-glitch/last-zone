@@ -125,10 +125,11 @@
   function updateFighter(f, dt) {
     const g = LZ.game;
     if (!f.alive) { M.pose(f.model, f, dt); return; }
-    if (f.state === 'plane') { if (f.bot && g.plane.t / C.PLANE.dur > f.jumpAt) jumpOut(f); if (g.plane.t >= C.PLANE.dur) jumpOut(f); return; }
+    const ai = f.bot || g.autopilot;
+    if (f.state === 'plane') { if (ai && g.plane.t / C.PLANE.dur > f.jumpAt) jumpOut(f); if (g.plane.t >= C.PLANE.dur) jumpOut(f); return; }
     if (f.state === 'chute') {
       f.chute -= dt; let mx = 0, mz = 0;
-      if (f.bot) { if (!f.wander) f.wander = LZ.B.landingSpot(f); mx = f.wander.x - f.x; mz = f.wander.z - f.z; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } else mx = mz = 0; }
+      if (ai) { if (!f.wander) f.wander = LZ.B.landingSpot(f); mx = f.wander.x - f.x; mz = f.wander.z - f.z; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } else mx = mz = 0; }
       else [mx, mz] = LZ.I.moveVec();
       f.x = U.clamp(f.x + mx * 14 * dt, 5, C.WORLD - 5); f.z = U.clamp(f.z + mz * 14 * dt, 5, C.WORLD - 5);
       const gy = W.height(f.x, f.z), k = Math.max(0, f.chute / C.CHUTE); f.y = U.lerp(gy, C.PLANE.alt, k * k);
@@ -142,7 +143,7 @@
     f.cool -= dt; f.hurtT -= dt * 1.5;
     if (f.reload > 0) { f.reload -= dt; if (f.reload <= 0) { const gun = K.curGun(f), S = C.GUNS[gun.type], n = Math.min(S.mag - gun.mag, f.ammo[S.ammo]); gun.mag += n; f.ammo[S.ammo] -= n; f.reload = 0; } }
     if (f.use) { f.use.t -= dt; if (f.use.t <= 0) { const Md = C.MEDS[f.use.k]; f.meds[f.use.k]--; if (Md.boost) f.boost = Math.min(100, f.boost + Md.boost); else f.hp = Math.min(100, Math.max(f.hp, Math.min(Md.cap, f.hp + Md.heal))); if (!f.bot) { LZ.H.toast(`${Md.name} 사용 완료`); LZ.A.play('pick'); } f.use = null; } }
-    if (f.bot) LZ.B.think(f, dt); else playerControl(f, dt);
+    if (ai) LZ.B.think(f, dt); else playerControl(f, dt);
     K.autoPickup(f);
     if (!f.bot && Math.hypot(f.vx, f.vz) > 1) { f.stepT -= dt; if (f.stepT <= 0) { f.stepT = .33; LZ.A.play('step', .5); } }
   }
@@ -276,6 +277,6 @@
     document.addEventListener('visibilitychange', () => { const g = LZ.game; if (document.hidden && g && !g.over && !g.paused) togglePause(); });
     showMenu(); $('play').focus();
     if ('serviceWorker' in navigator && !/[?&]test\b/.test(location.search) && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-    if (/[?&]test\b/.test(location.search)) LZ.test = { startGame, update, press, endGame, togglePause, get camera() { return camera; }, get renderer() { return renderer; }, setQuality: q => { quality = q; }, setDiff: d => { diff = d; } };
+    if (/[?&]test\b/.test(location.search)) LZ.test = { setAutopilot(on, d = 1) { const g = LZ.game; g.autopilot = !!on; const me = g.me; me.skill = C.DIFF[d]; me.style = C.STYLES.balanced; me.jumpAt = U.rr(.2, .8); }, startGame, update, press, endGame, togglePause, get camera() { return camera; }, get renderer() { return renderer; }, setQuality: q => { quality = q; }, setDiff: d => { diff = d; } };
   };
 })();
