@@ -5,7 +5,7 @@ name: AI 매니저
 on:
   push:
     branches: [main]
-    paths: ['index.html', 'src/**', 'vendor/**', 'tools/**', '.github/workflows/ai-manager.yml']
+    paths: ['index.html', 'src/**', 'vendor/**', 'tools/**', 'reference/**', '.github/workflows/ai-manager.yml']
   schedule:
     - cron: '0 0 * * 1'   # 매주 월요일 09:00 (한국 시간)
   workflow_dispatch:
@@ -28,6 +28,9 @@ jobs:
         run: google-chrome --version
       - name: AI 매니저 실행 (오류 점검 + AI 자동 플레이 + 재미 분석)
         run: node tools/ai_manager.js --matches "${{ github.event.inputs.matches || '30' }}"
+      - name: 배그 비교 매니저 (체계·품질 비교, 보고만 — 자동 수정은 하지 않음)
+        if: always()
+        run: node tools/bg_manager.js --matches 10
       - name: 보고서 올리기
         if: always()
         uses: actions/upload-artifact@v4

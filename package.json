@@ -9,7 +9,9 @@
     "manager": "node tools/ai_manager.js",
     "manager:quick": "node tools/ai_manager.js --skip-tests --matches 3",
     "code-page": "node tools/make_onefile.js && node tools/make_code_page.js",
-    "onefile": "node tools/make_onefile.js"
+    "onefile": "node tools/make_onefile.js",
+    "bg": "node tools/bg_manager.js",
+    "bg:apply": "node tools/bg_manager.js --apply"
   },
   "engines": {
     "node": ">=22"

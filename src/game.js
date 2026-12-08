@@ -289,6 +289,6 @@
     document.addEventListener('visibilitychange', () => { const g = LZ.game; if (document.hidden && g && !g.over && !g.paused) togglePause(); });
     showMenu(); $('play').focus();
     if ('serviceWorker' in navigator && !/[?&]test\b/.test(location.search) && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
-    if (/[?&]test\b/.test(location.search)) LZ.test = { setAutopilot(on, d = 1) { const g = LZ.game; g.autopilot = !!on; const me = g.me; me.skill = C.DIFF[d]; me.style = C.STYLES.balanced; me.jumpAt = U.rr(.2, .8); }, startGame, update, press, endGame, togglePause, get camera() { return camera; }, get renderer() { return renderer; }, setQuality: q => { quality = q; }, setDiff: d => { diff = d; } };
+    if (/[?&]test\b/.test(location.search)) LZ.test = { setAutopilot(on, d = 1) { const g = LZ.game; g.autopilot = !!on; const me = g.me; me.skill = C.DIFF[d]; me.style = C.STYLES.balanced; me.jumpAt = U.rr(.2, .8); }, startGame, update, press, endGame, togglePause, get camera() { return camera; }, get renderer() { return renderer; }, get scene() { return scene; }, setQuality: q => { quality = q; }, setDiff: d => { diff = d; } };
   };
 })();

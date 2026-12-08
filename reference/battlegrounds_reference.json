@@ -1,0 +1,56 @@
+{
+  "about": "배틀그라운드(PUBG: BATTLEGROUNDS) 비교 기준표. 공개 자료에서 확인한 사실만 'source'에 출처를 적고, 출처가 없는 장르 관례·품질 기준은 kind 로 따로 표시한다. 이름·캐릭터·지도·UI·소리·코드는 가져오지 않고, '어떤 체계가 있는가'와 '얼마나 다듬어졌는가'만 비교한다.",
+  "checked": "2026-12-08",
+  "sources": {
+    "wiki": "https://en.wikipedia.org/wiki/PUBG:_Battlegrounds (Gameplay 절, 2026-12-08 확인)",
+    "devletter": "https://pubg.com/news/10280 ([Dev Letter] Blue Zone Revamp, 2026-06-16. 단계별 숫자는 그림으로만 있어 옮기지 않음)"
+  },
+  "facts": [
+    { "id": "players", "name": "한 판 인원", "value": "최대 100명", "source": "wiki" },
+    { "id": "maps", "name": "지도", "value": "8종, 1~64㎢", "source": "wiki" },
+    { "id": "length", "name": "한 판 길이", "value": "평균 30분 이내", "source": "wiki" },
+    { "id": "engine", "name": "엔진", "value": "Unreal Engine 4", "source": "wiki" },
+    { "id": "zone", "name": "자기장", "value": "몇 분마다 무작위 위치로 줄어들고, 밖에 있으면 점점 피해. 줄어들기 전에 경고", "source": "wiki" },
+    { "id": "zone2026", "name": "2026 자기장 개편", "value": "경고 시간 조금 줄이고 축소 시간 늘림, 피해는 거리 대신 '밖에 머문 시간'에 따라 커짐", "source": "devletter" }
+  ],
+  "scale_note": "배틀그라운드는 100명·최대 64㎢·30분 판이고, 라스트 존은 휴대폰용 16명·지름 300m 섬·2~6분 판이다. 크기를 그대로 맞추면 휴대폰 짧은 판이라는 목표가 깨지므로 숫자는 맞추지 않고 '체계가 있는가'와 '품질'만 비교한다.",
+  "features": [
+    { "id": "plane", "cat": "시작", "name": "비행기에서 뛰어내리기", "w": 3, "kind": "wiki", "detect": { "probe": "!!C.PLANE" } },
+    { "id": "chute", "cat": "시작", "name": "낙하산 강하", "w": 3, "kind": "wiki", "detect": { "probe": "C.CHUTE > 0" } },
+    { "id": "zone", "cat": "자기장", "name": "줄어드는 안전지대와 바깥 피해", "w": 3, "kind": "wiki", "detect": { "probe": "C.ZONES.length >= 4" } },
+    { "id": "zonewarn", "cat": "자기장", "name": "축소 전 경고·남은 시간 표시", "w": 2, "kind": "wiki", "detect": { "probe": "!!document.getElementById('zoneTxt')" } },
+    { "id": "zonetime", "cat": "자기장", "name": "밖에 머문 시간에 따라 커지는 자기장 피해", "w": 1, "kind": "devletter", "detect": { "probe": "!!(C.ZONE_RAMP)" }, "plan": "config.js 에 ZONE_RAMP {perSec, max} 를 두고 combat/game 의 자기장 피해에 '밖에 머문 시간' 배수를 곱한다. 안으로 들어오면 0으로 되돌린다." },
+    { "id": "loot", "cat": "줍기", "name": "건물·마을에 무작위로 놓인 무기·장비", "w": 3, "kind": "wiki", "detect": { "grep": ["src/game.js", "spawnLoot"] } },
+    { "id": "deathloot", "cat": "줍기", "name": "쓰러진 상대의 물건 줍기", "w": 2, "kind": "wiki", "detect": { "grep": ["src/combat.js", "'box'"] } },
+    { "id": "armor", "cat": "장비", "name": "방탄조끼 단계", "w": 2, "kind": "wiki", "detect": { "probe": "C.ARMOR.length >= 4" } },
+    { "id": "meds", "cat": "장비", "name": "회복·부스트 물건", "w": 2, "kind": "genre", "detect": { "probe": "!!(C.MEDS.kit && C.MEDS.drink)" } },
+    { "id": "guns", "cat": "무기", "name": "총 종류 5가지 이상", "w": 2, "kind": "genre", "detect": { "probe": "Object.keys(C.GUNS).length >= 5" } },
+    { "id": "redzone", "cat": "자기장", "name": "경고 후 폭격되는 위험 구역", "w": 2, "kind": "wiki", "detect": { "probe": "!!C.REDZONE" }, "plan": "config.js REDZONE {every, radius, warn, shells, dmg}. game.js 에서 안전지대 안쪽 무작위 원을 골라 경고(미니맵·바닥 표시) 후 몇 초 동안 무작위 지점에 폭발. 건물 안은 안전. 봇은 경고 원을 피해 이동." },
+    { "id": "airdrop", "cat": "줍기", "name": "보급 상자 투하(연기 표시, 좋은 물건)", "w": 2, "kind": "wiki", "detect": { "probe": "!!C.AIRDROP" }, "plan": "config.js AIRDROP {times, items}. 비행기가 지나가며 낙하산 상자를 떨어뜨리고, 착지하면 색 연기 기둥. 상자에는 일반 줍기에 없는 물건(예: 3단계 조끼, 저격 조준경). 봇도 가까우면 노린다." },
+    { "id": "vehicles", "cat": "이동", "name": "탈것(타고 운전)", "w": 3, "kind": "wiki", "detect": { "probe": "!!C.VEHICLES" }, "plan": "config.js VEHICLES. models.js 에 저폴리곤 4바퀴 차량(직접 만든 모양), game.js 에 타기/내리기(F), 가속·조향·충돌·연료 없이 체력, 부딪히면 피해. 휴대폰은 타면 왼쪽 조이스틱이 운전." },
+    { "id": "fpp", "cat": "시점", "name": "1인칭·3인칭 시점 선택", "w": 1, "kind": "wiki", "detect": { "probe": "!!(C.CAM && C.CAM.fpp)" }, "plan": "현재 위에서 비스듬히 보는 시점이 기본이라, 어깨 뒤 3인칭(가까운 카메라)을 먼저 선택지로 추가하고 CAM.fpp 에 설정값을 둔다. 메뉴에 시점 선택 버튼." },
+    { "id": "teams", "cat": "모드", "name": "혼자·둘·넷 팀 모드", "w": 2, "kind": "wiki", "detect": { "probe": "!!C.TEAMS" }, "plan": "config.js TEAMS {solo:1, duo:2, squad:4}. 같은 팀 봇은 플레이어를 따라다니고 서로 쏘지 않는다. 팀원 표시·기절 후 살리기는 2차." },
+    { "id": "attach", "cat": "무기", "name": "총 부착물(탄창·손잡이 등)", "w": 2, "kind": "genre", "detect": { "probe": "!!C.ATTACH" }, "plan": "config.js ATTACH: 확장 탄창(mag ×1.5), 손잡이(퍼짐 ×0.8), 개머리판(반동 ×0.7). 줍기 물건으로 추가하고 맞는 총에 자동 장착, 총 모델에 작은 부품 표시." },
+    { "id": "scopes", "cat": "무기", "name": "조준경 배율", "w": 2, "kind": "genre", "detect": { "probe": "!!C.SCOPES" }, "plan": "config.js SCOPES {2:..,4:..}. 장착하면 조준 중 카메라를 더 멀리 보여 주고(시야 넓힘) 퍼짐을 줄인다." },
+    { "id": "helmet", "cat": "장비", "name": "헬멧 단계", "w": 1, "kind": "genre", "detect": { "probe": "!!C.HELMET" }, "plan": "config.js HELMET 3단계: 머리 쪽 명중(위에서 오는 저격·근거리 일부)에 감소. 모델 머리에 직접 만든 헬멧 모양." },
+    { "id": "backpack", "cat": "장비", "name": "가방(들 수 있는 양)", "w": 1, "kind": "genre", "detect": { "probe": "!!C.BACKPACK" }, "plan": "config.js BACKPACK 단계별 탄약·회복 물건 최대치 증가." },
+    { "id": "stance", "cat": "조작", "name": "앉기·엎드리기", "w": 2, "kind": "genre", "detect": { "probe": "!!C.STANCE" }, "plan": "config.js STANCE {crouch:{speed,spread,height}, prone:{...}}. C/Z 키와 휴대폰 버튼, 자세 높이에 따라 엄폐물 뒤에서 안 맞게(canSee 높이 반영), 관절 자세 추가." },
+    { "id": "peek", "cat": "조작", "name": "몸 기울여 엿보기", "w": 1, "kind": "genre", "detect": { "probe": "!!C.PEEK" }, "plan": "Q/E 기울기. 벽 모서리에서 사격 위치만 옆으로 0.4m 옮긴다." },
+    { "id": "throw", "cat": "무기", "name": "던지는 무기(수류탄·연막)", "w": 2, "kind": "genre", "detect": { "probe": "!!C.THROW" }, "plan": "config.js THROW {frag, smoke}. 포물선 궤적 표시, 튕김, 폭발 피해·연막(시야 차단: canSee 에 연막 구 추가)." },
+    { "id": "swim", "cat": "이동", "name": "물에서 헤엄치기", "w": 1, "kind": "genre", "detect": { "probe": "!!C.SWIM" }, "plan": "물 위에서는 속도 감소·총 사용 불가·몸 일부만 보임." }
+  ],
+  "quality": [
+    { "id": "shadow", "name": "그림자", "w": 2, "detect": "R.shadowMap.enabled", "plan": "이미 있음" },
+    { "id": "tone", "name": "영화 같은 색 처리(톤 매핑)", "w": 2, "detect": "R.toneMapping !== 0", "plan": "renderer.toneMapping = ACESFilmicToneMapping, outputEncoding sRGB, 빛 세기 다시 맞춤" },
+    { "id": "sky", "name": "하늘(그라데이션·구름·해)", "w": 2, "detect": "!!(S.background && S.background.isTexture) || S.children.some(o => o.userData && o.userData.sky)", "plan": "큰 구에 셰이더 그라데이션 하늘 + 직접 그린 구름 판, 해 위치를 빛 방향과 맞춤 (userData.sky = true)" },
+    { "id": "tris", "name": "장면 정밀도 (삼각형 12만 개 이상)", "w": 2, "detect": "I.render.triangles >= 120000", "plan": "지형 격자 촘촘히, 나무·바위 모양 단계 늘림, 멀리는 낮은 단계(LOD)" },
+    { "id": "foliage", "name": "풀·식물 밀도 (반복 물체 3000개 이상)", "w": 2, "detect": "(() => { let n = 0; S.traverse(o => { if (o.isInstancedMesh) n += o.count; }); return n >= 3000; })()", "plan": "풀 덤불을 InstancedMesh 로 수천 개, 바람에 흔들리는 셰이더" },
+    { "id": "tex", "name": "질감 그림이 있는 재질 8종 이상", "w": 1, "detect": "(() => { const m = new Set(); S.traverse(o => { const a = Array.isArray(o.material) ? o.material : [o.material]; for (const x of a) if (x && x.map) m.add(x); }); return m.size >= 8; })()", "plan": "캔버스로 그린 질감(흙·풀·나무·벽돌·금속) 추가" },
+    { "id": "panner", "name": "3D 위치 소리(방향·거리)", "w": 2, "grep": ["src/audio.js", "createPanner|PannerNode|StereoPanner"], "plan": "총소리·발소리를 쏜 위치 기준 좌우·거리 감쇠로 재생" },
+    { "id": "ambience", "name": "환경음(바람·새·물)", "w": 1, "grep": ["src/audio.js", "ambience|'wind'|바람 소리"], "plan": "잡음 필터로 만든 바람·물결 소리를 낮게 깔기" },
+    { "id": "footstep", "name": "가까운 적 발소리(위치 단서)", "w": 1, "grep": ["src/game.js|src/combat.js|src/audio.js", "enemyStep|적 발소리"], "plan": "지금은 내 발소리만 있다. 20m 안 적의 발소리를 방향·거리에 맞춰 작게 재생 (enemyStep)" },
+    { "id": "killfeed", "name": "처치 알림", "w": 1, "grep": ["src/hud.js", "H.feed"], "plan": "이미 있음" },
+    { "id": "hitdir", "name": "피격 방향 표시", "w": 1, "grep": ["src/hud.js", "피격 방향"], "plan": "이미 있음" },
+    { "id": "settings", "name": "설정(감도·음량·화질)", "w": 1, "detect": "!!document.querySelector('[data-set], #settings')", "plan": "메뉴에 설정 화면: 조준 감도, 효과음 크기, 화질" }
+  ]
+}
