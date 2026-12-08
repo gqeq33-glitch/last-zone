@@ -255,7 +255,6 @@
     newGame(); LZ.I.reset();
     ['menu', 'result', 'pause'].forEach(id => { $(id).hidden = true; });
     $('hud').hidden = false;
-    LZ.H.toast(LZ.I.isTouch ? '화면을 누르면 비행기에서 뛰어내려요' : 'Space 또는 클릭으로 뛰어내리세요');
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
   }
   function disposeGame() {
