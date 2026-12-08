@@ -1,7 +1,7 @@
 {
   "name": "라스트 존",
   "short_name": "라스트 존",
-  "description": "바람섬에 뛰어내려 24명 중 마지막 1명이 되는 2D 배틀로얄",
+  "description": "바람섬에 뛰어내려 16명 중 마지막 1명이 되는 3D 배틀로얄",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",

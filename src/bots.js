@@ -1,0 +1,71 @@
+'use strict';
+// 봇: 살펴보기(0.2초마다) → 싸우기 / 쫓기 / 회복 / 줍기 / 안전지대로 이동. 성격(돌격·균형·잠복)마다 거리·끈기·자리 지키기가 다르다
+(() => {
+  const C = LZ.CFG, U = LZ.U, W = LZ.W, K = LZ.K, B = LZ.B = {};
+  B.landingSpot = f => {
+    if (U.R() < .65 && W.buildings.length) { const b = W.buildings[U.ri(0, W.buildings.length - 1)]; if (U.d2(b.x, b.z, f.x, f.z) < 110 * 110) return { x: b.x + b.w / 2 + U.rr(-2, 2), z: b.z + b.d / 2 + U.rr(-2, 2) }; }
+    for (let i = 0; i < 20; i++) { const x = f.x + U.rr(-40, 40), z = f.z + U.rr(-40, 40); if (W.onIsland(x, z, 10)) return { x, z }; }
+    return { x: W.CX, z: W.CZ };
+  };
+  function wants(f, it) {
+    if (it.t === 'gun') return !f.guns[0] || !f.guns[1] || C.GUN_RANK[it.gun] > Math.min(C.GUN_RANK[f.guns[0].type], C.GUN_RANK[f.guns[1].type]);
+    if (it.t === 'armor') return it.lv > f.armor;
+    if (it.t === 'ammo') return f.guns.some(g => g && C.GUNS[g.type].ammo === it.ammo) && f.ammo[it.ammo] < 90;
+    if (it.t === 'box') return true;
+    return (f.meds[it.t] || 0) < 2;
+  }
+  B.think = (f, dt) => {
+    const S = f.skill, Y = f.style, game = LZ.game, z = game.zone;
+    f.aiT -= dt;
+    if (f.aiT <= 0) {
+      f.aiT = U.rr(.15, .3);
+      const see = S.see + Y.see;
+      if (f.target && (!f.target.alive || f.target.state !== 'ground' || U.d2(f.x, f.z, f.target.x, f.target.z) > (see + 25) ** 2)) f.target = null;
+      if (!f.target) {
+        let best = null, bd = see * see;
+        for (const o of game.fighters) { if (o === f || !o.alive || o.state !== 'ground') continue; const d = U.d2(f.x, f.z, o.x, o.z); if (d < bd && W.canSee(f, o)) { bd = d; best = o; } }
+        if (best) { f.target = best; f.react = U.rr(S.react[0], S.react[1]); }
+      }
+      f.seeT = f.target && W.canSee(f, f.target) ? 1 : 0;
+      const outside = U.d2(f.x, f.z, z.nx, z.nz) > (z.nr * .85) ** 2 && (z.shrinking || z.timer < 15 || U.d2(f.x, f.z, z.cx, z.cz) > (z.r * .9) ** 2);
+      if (!f.target || !f.seeT) {
+        if (outside) f.wander = { x: z.nx + U.rr(-z.nr * .4, z.nr * .4), z: z.nz + U.rr(-z.nr * .4, z.nr * .4), why: 'zone' };
+        else if (f.hp < 60 && !f.use && (f.meds.kit || (f.meds.band && f.hp < 75))) K.useMed(f, f.hp < 40 && f.meds.kit ? 'kit' : f.meds.band ? 'band' : 'kit');
+        else if (f.boost < 20 && f.meds.drink && f.hp < 90 && !f.use) K.useMed(f, 'drink');
+        else if (Y.hold && f.guns[0] && f.guns[1] && f.armor && U.R() < Y.hold) f.wander = null;
+        else if (!f.wander || f.wander.why !== 'loot' || U.R() < .1) {
+          let best = null, bd = 40 * 40;
+          for (const it of game.items) { const d = U.d2(f.x, f.z, it.x, it.z); if (d < bd && wants(f, it)) { bd = d; best = it; } }
+          f.wander = best ? { x: best.x, z: best.z, why: 'loot' } : (!f.wander || U.d2(f.x, f.z, f.wander.x, f.wander.z) < 16 ? { x: U.clamp(z.cx + U.rr(-z.r * .6, z.r * .6), 10, C.WORLD - 10), z: U.clamp(z.cz + U.rr(-z.r * .6, z.r * .6), 10, C.WORLD - 10), why: 'roam' } : f.wander);
+        }
+      }
+      if (f.target && f.seeT && f.use && f.hp > 30) f.use = null;
+      const g = K.curGun(f);
+      if (g && g.mag === 0 && f.reload <= 0) K.startReload(f);
+      const o = f.guns[1 - f.cur];
+      if (g && o && g.mag === 0 && o.mag > 0) K.switchGun(f, 1 - f.cur);
+      if (f.target && g && o) { const d = Math.sqrt(U.d2(f.x, f.z, f.target.x, f.target.z)), fit = t => t === 'shotgun' ? (d < 15 ? 3 : 0) : t === 'sniper' ? (d > 35 ? 3 : 0) : C.GUN_RANK[t]; if (fit(o.type) > fit(g.type) + 1 && o.mag > 0) K.switchGun(f, 1 - f.cur); }
+    }
+    let mx = 0, mz = 0;
+    const g = K.curGun(f);
+    if (f.target && f.seeT && g) {
+      const t = f.target, d = Math.sqrt(U.d2(f.x, f.z, t.x, t.z)), want = C.PREF_RANGE[g.type] * Y.range, a = Math.atan2(t.z - f.z, t.x - f.x);
+      f.strafeT -= dt; if (f.strafeT <= 0 || f.hitWall) { f.strafe = U.R() < .5 ? -1 : 1; f.strafeT = U.rr(.6, 1.6); }
+      const fwd = d > want * 1.15 ? 1 : d < want * .7 ? -1 : 0;
+      mx = Math.cos(a) * fwd - Math.sin(a) * f.strafe * .8; mz = Math.sin(a) * fwd + Math.cos(a) * f.strafe * .8;
+      if (f.hp < 35 && (f.meds.kit || f.meds.band)) { mx = -Math.cos(a) - Math.sin(a) * f.strafe; mz = -Math.sin(a) + Math.cos(a) * f.strafe; }
+      f.react -= dt;
+      const tm = Math.hypot(t.vx, t.vz) > 1.5 ? 1.4 : 1;
+      f.ang += U.angDiff(f.ang, a + (U.R() - .5) * S.aim * 2 * tm) * Math.min(1, dt * 12);
+      if (f.react <= 0 && f.cool <= 0 && f.reload <= 0 && d < C.GUNS[g.type].range * .95 && Math.abs(U.angDiff(f.ang, a)) < .3) K.fire(f);
+    } else if (f.target && !f.seeT && g) {
+      mx = f.target.x - f.x; mz = f.target.z - f.z; f.ang = Math.atan2(mz, mx);
+      if (U.R() < dt * Y.chase) f.target = null;
+    } else if (f.wander) {
+      mx = f.wander.x - f.x; mz = f.wander.z - f.z; const l = Math.hypot(mx, mz);
+      if (l < .8) { mx = mz = 0; if (f.wander.why !== 'zone') f.wander = null; } else f.ang += U.angDiff(f.ang, Math.atan2(mz, mx)) * Math.min(1, dt * 6);
+    }
+    if (f.hitWall) { f.stuck += dt; if (f.stuck > .5) { const a = Math.atan2(mz, mx) + (U.R() < .5 ? 1.6 : -1.6); f.wander = { x: f.x + Math.cos(a) * 10, z: f.z + Math.sin(a) * 10, why: f.wander?.why || 'roam' }; f.stuck = 0; } } else f.stuck = Math.max(0, f.stuck - dt);
+    K.move(f, mx, mz, dt);
+  };
+})();
