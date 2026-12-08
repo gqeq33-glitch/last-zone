@@ -73,6 +73,8 @@ server.listen(0, '127.0.0.1', async () => {
       }
       const hit = await b.ev(`(()=>{ clearInterval(window.__pin); return { hp: Math.round(__e.hp), alive: __e.alive, mag: LZ.game.me.guns[LZ.game.me.cur].mag, dmg: Math.round(LZ.game.me.dmg), kills: LZ.game.me.kills, box: LZ.game.items.some(i=>i.t==='box'&&i.owner===__e.name) }; })()`);
       ok(`${tag} 조준·사격 → 명중·피해${hit.alive ? '' : '·처치·상자'}`, hit.dmg > 0 && (hit.alive || (hit.kills === 1 && hit.box)), JSON.stringify(hit));
+      const st = await b.ev(`JSON.stringify({ over: LZ.game.over, paused: LZ.game.paused, alive: LZ.game.me.alive, hp: Math.round(LZ.game.me.hp), endAt: +LZ.game.endAt.toFixed(1), t: +LZ.game.t.toFixed(1), by: LZ.game.me.lastHit && LZ.game.me.lastHit.name, hidden: document.hidden, pauseShown: !document.getElementById('pause').hidden, resultShown: !document.getElementById('result').hidden })`);
+      if (/"over":true|"paused":true/.test(st)) console.log('   ⚠ 사격 시험 뒤 상태 ' + tag + ': ' + st);
       // 동작 구별: 달리기(무릎 굽힘), 조준(팔 앞으로), 장전(총 기울임)
       const pose = await b.ev(`(()=>{ const me=LZ.game.me, P=me.model; me.vx=5; me.vz=0; for(let i=0;i<8;i++) LZ.M.pose(P, me, 1/30); let run=0; for(let i=0;i<12;i++){ LZ.M.pose(P, me, 1/30); run=Math.max(run, Math.abs(P.L.hip.rotation.x)+Math.abs(P.R.hip.rotation.x)); } const aim=P.R.sh.rotation.x; me.reload=1; for(let i=0;i<3;i++) LZ.M.pose(P, me, 1/30); const rel=P.gunMount.rotation.z; me.reload=0; me.vx=0; return { run:+run.toFixed(2), aim:+aim.toFixed(2), rel:+rel.toFixed(2) }; })()`);
       ok(`${tag} 동작 구별 (달리기 다리·조준 팔·장전 총 기울임)`, pose.run > .2 && pose.aim < -1 && Math.abs(pose.rel) > .1, JSON.stringify(pose));

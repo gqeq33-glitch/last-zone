@@ -23,6 +23,7 @@ function runFunctionalTests() {
   const out = (r.stdout || '') + (r.stderr || '');
   const pass = (out.match(/^✅/gm) || []).length, failures = out.split('\n').filter(l => l.startsWith('❌'));
   log(`  기능 시험: 통과 ${pass} / 실패 ${failures.length}`);
+  for (const l of out.split('\n').filter(l => l.startsWith('❌') || l.includes('⚠'))) log('    ' + l);
   return { skipped: false, pass, fail: failures.length, failures, log: out.slice(-6000) };
 }
 
