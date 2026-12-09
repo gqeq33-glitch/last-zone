@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   let renderer, scene, camera, sun, hemi, planeMesh, quality = 'high', last = performance.now(), raf = 0;
   const ray = new T.Raycaster(), ndc = new T.Vector2(), aimPlane = new T.Plane(new T.Vector3(0, 1, 0), 0), hitP = new T.Vector3();
-  const camPos = new T.Vector3(), camLook = new T.Vector3();
+  const camPos = new T.Vector3(), camLook = new T.Vector3(), seat = new T.Vector3(), lead = { x: 0, z: 0 };
 
   /* ---------- 기록 ---------- */
   const SAVE = 'lastzone3d-v1';
@@ -68,6 +68,7 @@
     planeMesh = M.plane(); scene.add(planeMesh);
     g.zone.timer = C.ZONES[0][0] + 15; g.zone.dps = C.ZONES[0][3]; nextCircle();
     spawnLoot();
+    LZ.V.spawn(scene);
     camPos.set(g.plane.x, C.PLANE.alt + 20, g.plane.z + 20);
     LZ.H.bakeMinimap(); LZ.H.clear();
   }
@@ -108,8 +109,8 @@
     if (id === 'reload') K.startReload(me);
     else if (id === 'swap') K.switchGun(me, 1 - me.cur);
     else if (id === 'g0' || id === 'g1') K.switchGun(me, +id[1]);
-    else if (id === 'band' || id === 'kit' || id === 'drink') K.useMed(me, id);
-    else if (id === 'pick') K.manualPickup(me);
+    else if (id === 'band' || id === 'kit' || id === 'drink') { if (me.car) LZ.H.toast('운전 중에는 쓸 수 없어요. 내린 뒤 사용하세요'); else K.useMed(me, id); }
+    else if (id === 'pick') { if (me.car) LZ.V.exit(me); else if (g.prompt && g.prompt.t === 'car') LZ.V.enter(me, g.prompt.v); else K.manualPickup(me); }
   }
   function sound(kind, from) {
     const me = LZ.game.me; let v = 1;
@@ -144,11 +145,15 @@
     if (f.reload > 0) { f.reload -= dt; if (f.reload <= 0) { const gun = K.curGun(f), S = C.GUNS[gun.type], n = Math.min(S.mag - gun.mag, f.ammo[S.ammo]); gun.mag += n; f.ammo[S.ammo] -= n; f.reload = 0; } }
     if (f.use) { f.use.t -= dt; if (f.use.t <= 0) { const Md = C.MEDS[f.use.k]; f.meds[f.use.k]--; if (Md.boost) f.boost = Math.min(100, f.boost + Md.boost); else f.hp = Math.min(100, Math.max(f.hp, Math.min(Md.cap, f.hp + Md.heal))); if (!f.bot) { LZ.H.toast(`${Md.name} 사용 완료`); LZ.A.play('pick'); } f.use = null; } }
     if (ai) LZ.B.think(f, dt); else playerControl(f, dt);
-    K.autoPickup(f);
-    if (!f.bot && Math.hypot(f.vx, f.vz) > 1) { f.stepT -= dt; if (f.stepT <= 0) { f.stepT = .33; LZ.A.play('step', .5); } }
+    const human = !f.bot && !g.autopilot;
+    if (f.car) { if (human) g.prompt = { t: 'drive', v: f.car }; }
+    else { K.autoPickup(f); if (human && !g.prompt) { const v = LZ.V.near(f); if (v) g.prompt = { t: 'car', v }; } }
+    if (!f.bot && !f.car && Math.hypot(f.vx, f.vz) > 1) { f.stepT -= dt; if (f.stepT <= 0) { f.stepT = .33; LZ.A.play('step', .5); } }
   }
   function playerControl(f, dt) {
-    const I = LZ.I, [mx, mz] = I.moveVec(); K.move(f, mx, mz, dt);
+    const I = LZ.I, [mx, mz] = I.moveVec();
+    if (f.car) { LZ.V.drive(f, mx, mz); return; }
+    K.move(f, mx, mz, dt);
     let fire = false;
     if (I.touch.aim) {
       const dx = I.touch.aim.x - I.touch.aim.ox, dy = I.touch.aim.y - I.touch.aim.oy, d = Math.hypot(dx, dy);
@@ -194,6 +199,7 @@
     if (P.t < C.PLANE.dur + 3) { P.t += dt; const k = P.t / C.PLANE.dur; P.x = U.lerp(P.sx, P.ex, k); P.z = U.lerp(P.sz, P.ez, k); }
     if (g.fighters.every(f => f.state !== 'plane')) updateZone(dt);
     for (const f of g.fighters) updateFighter(f, dt);
+    LZ.V.update(dt);
     K.updateBullets(dt);
     for (let i = g.nums.length - 1; i >= 0; i--) { g.nums[i].t -= dt; if (g.nums[i].t <= 0) g.nums.splice(i, 1); }
     g.hitMark -= dt; g.shake *= Math.pow(.01, dt);
@@ -209,20 +215,24 @@
       const Mo = f.model, show = f.state !== 'plane';
       Mo.root.visible = show && (f.alive || Mo.deadT < 1 || true);
       if (!show) continue;
-      if (f.alive && f.state === 'ground') { const want = K.curGun(f); M.setGun(Mo, want ? want.type : null); M.setArmor(Mo, f.armor); }
-      Mo.root.position.set(f.x, f.y, f.z); Mo.yaw.rotation.y = Math.PI / 2 - f.ang;
+      if (f.alive && f.state === 'ground') { const want = f.car ? null : K.curGun(f); M.setGun(Mo, want ? want.type : null); M.setArmor(Mo, f.armor); }
+      if (f.car) { seat.set(-.36, .55, -.12); f.car.mesh.localToWorld(seat); Mo.root.position.copy(seat); } else Mo.root.position.set(f.x, f.y, f.z);
+      Mo.yaw.rotation.y = Math.PI / 2 - f.ang;
       M.pose(Mo, f, dt);
       f.chuteMesh.visible = f.alive && f.state === 'chute'; if (f.chuteMesh.visible) { f.chuteMesh.position.set(f.x, f.y, f.z); f.chuteMesh.rotation.y = Math.PI / 2 - f.ang; }
     }
     syncItems(dt);
+    LZ.V.sync();
     const z = g.zone; W.zoneWall.scale.set(Math.max(.1, z.r), 1, Math.max(.1, z.r)); W.zoneWall.position.set(z.cx, 20, z.cz);
     W.zoneNext.visible = z.nr > 0; W.zoneNext.scale.set(Math.max(.1, z.nr), 1, Math.max(.1, z.nr)); W.zoneNext.position.set(z.nx, 2.6, z.nz);
     W.updateRoofs(me.alive && me.state === 'ground' ? me.x : -999, me.z);
     // 카메라: 위에서 비스듬히 따라간다. 하늘에서는 멀리, 저격소총이면 조금 멀리
-    const tx = me.state === 'plane' ? P.x : me.x, tz = me.state === 'plane' ? P.z : me.z, ty = me.state === 'plane' ? C.PLANE.alt : me.y;
-    const gun = K.curGun(me), mul = me.state !== 'ground' ? C.CAM.airMul : gun && gun.type === 'sniper' ? C.CAM.sniperMul : 1;
+    let tx = me.state === 'plane' ? P.x : me.x, tz = me.state === 'plane' ? P.z : me.z; const ty = me.state === 'plane' ? C.PLANE.alt : me.y;
+    if (me.car) { lead.x = U.lerp(lead.x, me.car.speed * Math.cos(me.car.ang) * .55, Math.min(1, dt * 3)); lead.z = U.lerp(lead.z, me.car.speed * Math.sin(me.car.ang) * .55, Math.min(1, dt * 3)); } else { lead.x *= Math.max(0, 1 - dt * 3); lead.z *= Math.max(0, 1 - dt * 3); }
+    tx += lead.x; tz += lead.z;   // 운전 중에는 달리는 쪽을 더 넓게 보이게 앞을 본다
+    const gun = K.curGun(me), mul = me.state !== 'ground' ? C.CAM.airMul : me.car ? C.CAM.carMul : gun && gun.type === 'sniper' ? C.CAM.sniperMul : 1;
     const portrait = innerWidth < innerHeight ? .9 : 1;
-    camPos.lerp(new T.Vector3(tx, ty + C.CAM.height * mul * portrait, tz + C.CAM.back * mul * portrait), Math.min(1, dt * 5));
+    camPos.lerp(new T.Vector3(tx, ty + C.CAM.height * mul * portrait, tz + C.CAM.back * mul * portrait), Math.min(1, dt * (me.car ? 8 : 5)));
     camLook.lerp(new T.Vector3(tx, ty + 1, tz), Math.min(1, dt * 8));
     camera.position.copy(camPos); if (g.shake > .01) camera.position.add(new T.Vector3((Math.random() - .5) * g.shake, (Math.random() - .5) * g.shake, (Math.random() - .5) * g.shake));
     camera.lookAt(camLook);
@@ -258,12 +268,13 @@
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
   }
   function disposeGame() {
+    LZ.V.clearSound();
     if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map && !Object.values(M.tex).includes(m.map)) m.map.dispose(); m.dispose(); }); });
     for (const t of Object.values(M.tex)) t.dispose();
     LZ.game = null;
   }
   function endGame(won) {
-    const g = LZ.game; if (!g || g.over) return; g.over = true;
+    const g = LZ.game; if (!g || g.over) return; g.over = true; LZ.V.clearSound();
     const me = g.me; if (won) me.place = 1;
     rec.games++; if (won) rec.wins++; if (!rec.best || me.place < rec.best) rec.best = me.place; rec.kills += me.kills; rec.maxKills = Math.max(rec.maxKills, me.kills); saveRec(rec);
     if (won) LZ.A.play('win');
@@ -276,10 +287,10 @@
   }
   function togglePause() {
     const g = LZ.game; if (!g || g.over) return;
-    g.paused = !g.paused; $('pause').hidden = !g.paused; LZ.I.reset();
+    g.paused = !g.paused; $('pause').hidden = !g.paused; LZ.I.reset(); if (g.paused) LZ.V.clearSound();
     if (g.paused) $('resume').focus();
   }
-  function toMenu() { if (LZ.game) LZ.game.over = true; ['result', 'pause'].forEach(id => { $(id).hidden = true; }); $('hud').hidden = true; $('menu').hidden = false; showMenu(); $('play').focus(); }
+  function toMenu() { LZ.V.clearSound(); if (LZ.game) LZ.game.over = true; ['result', 'pause'].forEach(id => { $(id).hidden = true; }); $('hud').hidden = true; $('menu').hidden = false; showMenu(); $('play').focus(); }
   LZ.boot = () => {
     LZ.H.init();
     $('play').addEventListener('click', startGame); $('again').addEventListener('click', startGame);

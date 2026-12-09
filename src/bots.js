@@ -14,7 +14,25 @@
     if (it.t === 'box') return true;
     return (f.meds[it.t] || 0) < 2;
   }
+  // 운전 중: 목적지까지 달리고, 가까이 오면·적을 보면·차가 많이 부서지면 내린다. 막히면 잠깐 후진
+  function carThink(f, dt) {
+    const game = LZ.game, z = game.zone, v = f.car, VC = C.VEHICLES;
+    f.aiT -= dt;
+    if (f.aiT <= 0) {
+      f.aiT = .3;
+      const outside = U.d2(f.x, f.z, z.nx, z.nz) > (z.nr * .8) ** 2;
+      if (outside && (!f.carDest || U.d2(f.carDest.x, f.carDest.z, z.nx, z.nz) > (z.nr * .8) ** 2)) f.carDest = { x: z.nx + U.rr(-z.nr * .3, z.nr * .3), z: z.nz + U.rr(-z.nr * .3, z.nr * .3) };
+      let foe = null; for (const o of game.fighters) { if (o === f || !o.alive || o.state !== 'ground' || U.d2(f.x, f.z, o.x, o.z) > 24 * 24) continue; if (W.canSee(f, o)) { foe = o; break; } }
+      if ((foe && Math.abs(v.speed) < 12) || v.hp < VC.hp * .3 || (f.carStuckN || 0) >= 3) { LZ.V.exit(f); f.carDest = null; f.carStuckN = 0; if (foe) { f.target = foe; f.react = U.rr(f.skill.react[0], f.skill.react[1]); } return; }
+    }
+    const d = f.carDest || { x: z.nx, z: z.nz }, dx = d.x - f.x, dz = d.z - f.z, l = Math.hypot(dx, dz);
+    if (l < 9) { LZ.V.exit(f); f.carDest = null; f.wander = null; return; }
+    if ((f.revT || 0) > 0) { f.revT -= dt; LZ.V.drive(f, -Math.cos(v.ang), -Math.sin(v.ang)); return; }
+    LZ.V.drive(f, dx / l, dz / l);
+    if (Math.abs(v.speed) < 1.2 && v.throttle > 0) { f.carStuck = (f.carStuck || 0) + dt; if (f.carStuck > 1.6) { f.carStuck = 0; f.revT = .9; f.carStuckN = (f.carStuckN || 0) + 1; } } else f.carStuck = 0;
+  }
   B.think = (f, dt) => {
+    if (f.car) return carThink(f, dt);
     const S = f.skill, Y = f.style, game = LZ.game, z = game.zone;
     f.aiT -= dt;
     if (f.aiT <= 0) {
@@ -33,12 +51,17 @@
         if (outside) f.wander = { x: z.nx + U.rr(-z.nr * .4, z.nr * .4), z: z.nz + U.rr(-z.nr * .4, z.nr * .4), why: 'zone' };
         else if (f.hp < 60 && !f.use && (f.meds.kit || (f.meds.band && f.hp < 75))) K.useMed(f, f.hp < 40 && f.meds.kit ? 'kit' : f.meds.band ? 'band' : 'kit');
         else if (f.boost < 20 && f.meds.drink && f.hp < 90 && !f.use) K.useMed(f, 'drink');
+        else if (f.wander && f.wander.why === 'car') { const v = f.wander.v; if (v.dead || v.driver) f.wander = null; }
         else if (Y.hold && f.guns[0] && f.guns[1] && f.armor && U.R() < Y.hold) f.wander = null;
         else if (!f.wander || f.wander.why !== 'loot' || U.R() < .1) {
           let best = null, bd = 40 * 40;
           for (const it of game.items) { const d = U.d2(f.x, f.z, it.x, it.z); if (d < bd && wants(f, it)) { bd = d; best = it; } }
           f.wander = best ? { x: best.x, z: best.z, why: 'loot' } : (!f.wander || U.d2(f.x, f.z, f.wander.x, f.wander.z) < 16 ? { x: U.clamp(z.cx + U.rr(-z.r * .6, z.r * .6), 10, C.WORLD - 10), z: U.clamp(z.cz + U.rr(-z.r * .6, z.r * .6), 10, C.WORLD - 10), why: 'roam' } : f.wander);
         }
+      }
+      // 목적지가 멀고 가까이에 빈 차가 있으면 타러 간다 (돌격형은 덜, 잠복형은 자기장에 쫓길 때만)
+      if ((!f.target || !f.seeT) && f.wander && f.wander.why !== 'car' && !f.use && U.d2(f.x, f.z, f.wander.x, f.wander.z) > 40 * 40 && (f.wander.why === 'zone' || !Y.hold)) {
+        const v = LZ.V.near(f, 32); if (v) f.wander = { x: v.x, z: v.z, why: 'car', v, dest: { x: f.wander.x, z: f.wander.z } };
       }
       if (f.target && f.seeT && f.use && f.hp > 30) f.use = null;
       const g = K.curGun(f);
@@ -64,11 +87,16 @@
     } else if (f.target && !f.seeT && g) {
       mx = f.target.x - f.x; mz = f.target.z - f.z; f.ang = Math.atan2(mz, mx);
       if (U.R() < dt * Y.chase) f.target = null;
+    } else if (f.wander && f.wander.why === 'car') {
+      const v = f.wander.v; mx = v.x - f.x; mz = v.z - f.z; const l = Math.hypot(mx, mz);
+      if (v.dead || v.driver) f.wander = null;
+      else if (l < C.VEHICLES.enter * .8) { const dest = f.wander.dest; f.wander = null; if (LZ.V.enter(f, v)) { f.carDest = dest; return; } }
+      else f.ang += U.angDiff(f.ang, Math.atan2(mz, mx)) * Math.min(1, dt * 6);
     } else if (f.wander) {
       mx = f.wander.x - f.x; mz = f.wander.z - f.z; const l = Math.hypot(mx, mz);
       if (l < .8) { mx = mz = 0; if (f.wander.why !== 'zone') f.wander = null; } else f.ang += U.angDiff(f.ang, Math.atan2(mz, mx)) * Math.min(1, dt * 6);
     }
-    if (f.hitWall) { f.stuck += dt; if (f.stuck > .5) { f.stuckN = (f.stuckN || 0) + 1; if (f.stuckN >= 3) { f.wander = { x: z.cx + U.rr(-z.r * .4, z.r * .4), z: z.cz + U.rr(-z.r * .4, z.r * .4), why: 'roam' }; f.stuckN = 0; f.target = f.seeT ? f.target : null; } else { const a = Math.atan2(mz, mx) + (U.R() < .5 ? 1.9 : -1.9); f.wander = { x: f.x + Math.cos(a) * 14, z: f.z + Math.sin(a) * 14, why: f.wander?.why || 'roam' }; } f.stuck = 0; } } else { f.stuck = Math.max(0, f.stuck - dt); if (f.stuck === 0) f.stuckN = 0; }
+    if (f.hitWall) { f.stuck += dt; if (f.stuck > .5) { f.stuckN = (f.stuckN || 0) + 1; if (f.stuckN >= 3) { f.wander = { x: z.cx + U.rr(-z.r * .4, z.r * .4), z: z.cz + U.rr(-z.r * .4, z.r * .4), why: 'roam' }; f.stuckN = 0; f.target = f.seeT ? f.target : null; } else { const a = Math.atan2(mz, mx) + (U.R() < .5 ? 1.9 : -1.9); f.wander = { x: f.x + Math.cos(a) * 14, z: f.z + Math.sin(a) * 14, why: f.wander && f.wander.why !== 'car' ? f.wander.why : 'roam' }; } f.stuck = 0; } } else { f.stuck = Math.max(0, f.stuck - dt); if (f.stuck === 0) f.stuckN = 0; }
     K.move(f, mx, mz, dt);
   };
 })();

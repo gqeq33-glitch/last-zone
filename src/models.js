@@ -149,6 +149,11 @@
       P.L.sh.rotation.set(-s * A * .9, 0, .08); P.R.sh.rotation.set(s * A * .9, 0, -.08);
       P.L.el.rotation.x = -.3 - sp * .6; P.R.el.rotation.x = -.3 - sp * .6;
     }
+    if (f.car) {               // 운전: 앉아서 두 손으로 운전대
+      P.hips.position.y = .55; P.L.hip.rotation.x = -1.45; P.R.hip.rotation.x = -1.45; P.L.kn.rotation.x = 1.35; P.R.kn.rotation.x = 1.35;
+      const st = (f.car.steerVis || 0) * .25; P.L.sh.rotation.set(-1.05, 0, .3 + st); P.R.sh.rotation.set(-1.05, 0, -.3 + st); P.L.el.rotation.x = -.5; P.R.el.rotation.x = -.5;
+      P.spine.rotation.set(-.08, 0, 0);
+    }
     if (f.state === 'chute') { P.L.hip.rotation.x = .3; P.R.hip.rotation.x = -.2; P.L.kn.rotation.x = .6; P.R.kn.rotation.x = .4; P.L.sh.rotation.set(-2.6, 0, .3); P.R.sh.rotation.set(-2.6, 0, -.3); P.L.el.rotation.x = 0; P.R.el.rotation.x = 0; }
     M.tint(P, P.flinch);
   };

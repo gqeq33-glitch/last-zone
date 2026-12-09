@@ -20,6 +20,10 @@ LZ.CFG = {
   ZONES: [[30, 25, 100, .7], [24, 20, 56, 1.4], [20, 18, 30, 3], [16, 15, 12, 6], [12, 15, 0, 10]],
   ZONE_START: 215,
   PLANE: { dur: 20, alt: 60 }, CHUTE: 5,
+  // 탈것(사륜 버기): 대수, 내구도, 최고 속도(m/s), 가속, 브레이크, 굴림 저항, 공기 저항, 회전, 몸체 반지름, 타는 거리, 물에서 속도, 후진 속도,
+  //   부딪힘 피해가 시작되는 속도·배수(차/운전자), 치이기 최소 속도·배수, 폭발 반경·피해, 색
+  VEHICLES: { count: 8, hp: 220, maxSpeed: 19, accel: 8.5, brake: 16, roll: 2.2, drag: .16, turn: 1.75, radius: 1.45, enter: 3.2, waterSpeed: 3, reverse: 6,
+    crashMin: 7, crashDmg: 4, crashHurt: 1.1, runMin: 5, runDmg: 3.2, blast: 6, blastDmg: 75, colors: [0xc8553d, 0x3f7cac, 0xd9a441, 0x5f8f55, 0x8a6db0, 0xe07b39] },
   // 난이도: 봇 조준 흔들림, 반응 시간, 시야, 체력 배수
   // aim: 조준 오차 최대(라디안, 0.4~0.9초마다 새로 정함), rate: 발사 간격 배수(클수록 느리게 쏨)
   DIFF: [{ name: '쉬움', aim: .3, react: [.85, 1.35], see: 38, rate: 1.6 }, { name: '보통', aim: .2, react: [.5, .9], see: 46, rate: 1.35 }, { name: '어려움', aim: .07, react: [.22, .48], see: 56, rate: 1 }],
@@ -30,5 +34,5 @@ LZ.CFG = {
   UNIFORMS: [0xc0654a, 0x5f8f74, 0xc9a65a, 0x7a6a9c, 0x4f86a8, 0xb86b3c, 0x8b7d70, 0x6f8f55, 0xa98457, 0x56789a, 0xb5a14a, 0x9a6070],
   // 화질: 높음은 그림자·안티에일리어싱·높은 해상도, 낮음은 끔
   QUALITY: { high: { shadow: 2048, pixel: 1.5, aa: true, fx: 1 }, low: { shadow: 0, pixel: 1, aa: false, fx: .5 } },
-  CAM: { height: 11.5, back: 8.5, sniperMul: 1.45, airMul: 1.8 }
+  CAM: { height: 11.5, back: 8.5, sniperMul: 1.45, airMul: 1.8, carMul: 1.45 }
 };

@@ -117,7 +117,7 @@
     if (v.hp <= 0) K.die(v, kind === 'zone' ? (v.lastHit || null) : by, kind);
   };
   K.die = (v, by, kind) => {
-    const g = G(); v.alive = false; v.hp = 0; v.place = g.alive; g.alive--;
+    const g = G(); if (v.car && LZ.V) LZ.V.release(v); v.alive = false; v.hp = 0; v.place = g.alive; g.alive--;
     const c = { guns: v.guns.filter(Boolean), ammo: { ...v.ammo }, meds: { ...v.meds }, armor: v.armor, armorHp: v.armorHp };
     if (c.guns.length || c.armor || Object.values(c.ammo).some(Boolean) || Object.values(c.meds).some(Boolean)) K.addItem(v.x + .8, v.z + .8, { t: 'box', c, owner: v.name });
     if (by && by !== v && by.alive) by.kills++;
@@ -133,7 +133,7 @@
     let sp = C.SPEED; if (f.use) sp *= .45; if (f.reload > 0) sp *= .8;
     const g = K.curGun(f); if (g && g.type === 'sniper') sp *= .92;
     if (!W.onIsland(f.x, f.z, -4)) sp *= .5; if (f.boost > 60) sp *= 1.08;
-    f.vx = mx * sp; f.vz = mz * sp; f.x += f.vx * dt; f.z += f.vz * dt; W.pushOut(f);
+    f.vx = mx * sp; f.vz = mz * sp; f.x += f.vx * dt; f.z += f.vz * dt; W.pushOut(f); if (LZ.V) LZ.V.pushFighter(f);
     f.y = W.height(f.x, f.z); if (f.y < -.2) f.y = -.2 + (f.y + .2) * .1;
   };
   // 총알: 이번 프레임 이동 구간에서 벽·나무·사람과 처음 닿는 곳을 찾는다
@@ -143,10 +143,12 @@
       const b = B[i], dx = b.vx * dt, dz = b.vz * dt;
       let t = W.blockT(b.x, b.z, b.x + dx, b.z + dz), hit = null;
       for (const f of fs) { if (f === b.owner || !f.alive || f.state !== 'ground' || Math.abs(f.x - b.x) > 6 || Math.abs(f.z - b.z) > 6) continue; const th = U.segCircle(b.x, b.z, dx, dz, f.x, f.z, f.r); if (th < t) { t = th; hit = f; } }
+      const vh = LZ.V ? LZ.V.bulletHit(b, dx, dz) : null; let car = null; if (vh && vh.t < t) { t = vh.t; hit = null; car = vh.v; }
       const step = Math.min(1, t), hx = b.x + dx * step, hz = b.z + dz * step;
       LZ.FX.tracer(b.x, b.y, b.z, hx, b.y, hz, b.owner.isMe);
       if (t <= 1) {
         if (hit) { const S = C.GUNS[b.type], far = 1 - Math.max(0, (S.range - b.left) / S.range - .6); K.hurt(hit, b.dmg * Math.max(.55, far), b.owner, 'gun'); }
+        else if (car) { b.x = hx; b.z = hz; LZ.V.onBullet(car, b, b.dmg); }
         else { LZ.FX.burst(hx, b.y, hz, 4, 'spark'); LZ.FX.burst(hx, b.y - .2, hz, 3, 'dust'); if (b.owner.isMe) LZ.A.play('impact', .3); }
         B.splice(i, 1); continue;
       }

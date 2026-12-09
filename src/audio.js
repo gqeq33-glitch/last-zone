@@ -33,6 +33,24 @@
       case 'down': tn(300, 70, .9, 'sawtooth', .22); break;
       case 'win': [523, 659, 784, 1046].forEach((f, i) => tn(f, f, .28, 'triangle', .25, i * .14)); break;
       case 'step': nz(.05, 900, .8, .08); break;
+      case 'door': tn(240, 160, .07, 'square', .12); nz(.08, 1200, 1, .25); break;
+      case 'crash': nz(.32, 700, .6, .9); tn(130, 45, .22, 'triangle', .45); break;
+      case 'clank': tn(1800, 1400, .05, 'square', .08); nz(.05, 4200, 4, .25, 'bandpass'); break;
+      case 'boom': nz(1.4, 500, .4, 1); nz(.5, 2200, .7, .5); tn(90, 28, .9, 'triangle', .9); break;
     }
+  };
+  // 엔진 소리: 계속 울리는 낮은 톱니파 두 개 + 잡음. level 0~1 = 속도 비율, -1 = 끔
+  let eng = null;
+  A.engine = (level, thr) => {
+    if (!AC || AC.state !== 'running') return;
+    if (level < 0) { if (eng) eng.g.gain.setTargetAtTime(0, AC.currentTime, .08); return; }
+    if (!eng) {
+      const g = AC.createGain(); g.gain.value = 0; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; lp.connect(g); g.connect(master);
+      const o1 = AC.createOscillator(), o2 = AC.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square'; o1.connect(lp); const g2 = AC.createGain(); g2.gain.value = .35; o2.connect(g2); g2.connect(lp);
+      o1.start(); o2.start(); eng = { g, lp, o1, o2 };
+    }
+    const t = AC.currentTime, f = 38 + level * 95 + thr * 12;
+    eng.o1.frequency.setTargetAtTime(f, t, .06); eng.o2.frequency.setTargetAtTime(f * .503, t, .06); eng.lp.frequency.setTargetAtTime(300 + level * 900 + thr * 200, t, .08);
+    eng.g.gain.setTargetAtTime(.07 + level * .07 + thr * .03, t, .08);
   };
 })();
