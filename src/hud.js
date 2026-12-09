@@ -53,7 +53,7 @@
     const status = me.reload > 0 ? '장전 중…' : me.use ? `${C.MEDS[me.use.k].name} 사용 중…` : '';
     set('status', status);
     const F = LZ.I.isTouch ? '' : 'F: ', P = g.prompt;
-    const pr = P && me.alive && me.state === 'ground' ? (P.t === 'box' ? `${F}${P.owner}의 상자 열기` : P.t === 'car' ? `${F}버기 타기 (내구도 ${Math.ceil(P.v.hp / C.VEHICLES.hp * 100)}%)` : P.t === 'drive' ? `${F}내리기 · 내구도 ${Math.ceil(P.v.hp / C.VEHICLES.hp * 100)}% · ${Math.round(Math.abs(P.v.speed) * 3.6)}km/h` : `${F}${C.GUNS[P.gun].name}(으)로 바꾸기`) : '';
+    const pr = P && me.alive && me.state === 'ground' ? (P.t === 'box' ? (P.drop ? `${F}보급 상자 열기 (좋은 장비!)` : `${F}${P.owner}의 상자 열기`) : P.t === 'car' ? `${F}버기 타기 (내구도 ${Math.ceil(P.v.hp / C.VEHICLES.hp * 100)}%)` : P.t === 'drive' ? `${F}내리기 · 내구도 ${Math.ceil(P.v.hp / C.VEHICLES.hp * 100)}% · ${Math.round(Math.abs(P.v.speed) * 3.6)}km/h` : `${F}${C.GUNS[P.gun].name}(으)로 바꾸기`) : '';
     set('prompt', pr); $('prompt').hidden = !pr; $('btnPick').hidden = !pr;
     set('btnPick', P && P.t === 'car' ? '타기' : P && P.t === 'drive' ? '내리기' : '줍기·열기');
     $('prompt').classList.toggle('drive', !!P && P.t === 'drive');
@@ -91,6 +91,8 @@
       mc.fillStyle = 'rgba(60,110,255,.35)'; mc.beginPath(); mc.rect(0, 0, S, S); mc.arc(z.cx * k, z.cz * k, Math.max(.5, z.r * k), 0, U.TAU, true); mc.fill('evenodd');
       mc.strokeStyle = 'rgba(120,170,255,1)'; mc.lineWidth = 2; mc.beginPath(); mc.arc(z.cx * k, z.cz * k, Math.max(.5, z.r * k), 0, U.TAU); mc.stroke();
       if (z.nr > 0) { mc.strokeStyle = '#fff'; mc.setLineDash([4, 3]); mc.beginPath(); mc.arc(z.nx * k, z.nz * k, z.nr * k, 0, U.TAU); mc.stroke(); mc.setLineDash([]); }
+      for (const r of g.reds || []) { mc.fillStyle = r.warn > 0 ? 'rgba(255,60,40,.25)' : 'rgba(255,40,30,.45)'; mc.strokeStyle = '#ff4a3a'; mc.lineWidth = 1.5; mc.beginPath(); mc.arc(r.x * k, r.z * k, r.r * k, 0, U.TAU); mc.fill(); mc.stroke(); }
+      for (const d of g.drops || []) { if (d.opened) continue; const x = d.x * k, y = d.z * k, pulse = 4 + Math.sin(g.t * 6) * 1.5; mc.fillStyle = '#ff3b2f'; mc.strokeStyle = '#fff'; mc.lineWidth = 1.5; mc.fillRect(x - pulse / 2, y - pulse / 2, pulse, pulse); mc.strokeRect(x - pulse / 2 - 1, y - pulse / 2 - 1, pulse + 2, pulse + 2); }
       for (const v of LZ.V.list) { if (v.dead || v.driver === me) continue; mc.save(); mc.translate(v.x * k, v.z * k); mc.rotate(v.ang); mc.fillStyle = '#ffd34d'; mc.strokeStyle = 'rgba(0,0,0,.6)'; mc.lineWidth = 1; mc.fillRect(-3, -2, 6, 4); mc.strokeRect(-3, -2, 6, 4); mc.restore(); }
       const P = g.plane; if (P.t < C.PLANE.dur) { mc.strokeStyle = 'rgba(255,255,255,.7)'; mc.setLineDash([3, 3]); mc.beginPath(); mc.moveTo(P.sx * k, P.sz * k); mc.lineTo(P.ex * k, P.ez * k); mc.stroke(); mc.setLineDash([]); }
       const px = me.state === 'plane' ? P.x : me.x, pz = me.state === 'plane' ? P.z : me.z;

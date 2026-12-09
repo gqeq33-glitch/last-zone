@@ -121,7 +121,8 @@
     const c = { guns: v.guns.filter(Boolean), ammo: { ...v.ammo }, meds: { ...v.meds }, armor: v.armor, armorHp: v.armorHp };
     if (c.guns.length || c.armor || Object.values(c.ammo).some(Boolean) || Object.values(c.meds).some(Boolean)) K.addItem(v.x + .8, v.z + .8, { t: 'box', c, owner: v.name });
     if (by && by !== v && by.alive) by.kills++;
-    const msg = kind === 'zone' && (!by || !by.alive || by === v) ? `${v.name} — 자기장에 쓰러짐` : `${by ? by.name : '?'} ▸ ${v.name}`;
+    const why = { zone: '자기장에', bomb: '폭격에', car: '차 폭발에', fall: '사고로' }[kind] || '알 수 없는 이유로';
+    const msg = (kind === 'zone' && (!by || !by.alive || by === v)) || !by || by === v ? `${v.name} — ${why} 쓰러짐` : `${by.name} ▸ ${v.name}`;
     LZ.H.feed(msg, (by && !by.bot) || !v.bot);
     LZ.FX.burst(v.x, v.y + 1, v.z, 18, 'blood');
     if (by && !by.bot && v !== by) { LZ.H.toast(`${v.name} 처치! (${by.kills}킬)`); LZ.A.play('kill'); LZ.H.announce(`${v.name} 처치. 남은 사람 ${g.alive}명`); }

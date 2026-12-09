@@ -94,6 +94,7 @@
     g.zone.timer = C.ZONES[0][0] + 15; g.zone.dps = C.ZONES[0][3]; nextCircle();
     spawnLoot();
     LZ.V.spawn(scene);
+    LZ.E.init(scene);
     camPos.set(g.plane.x, C.PLANE.alt + 20, g.plane.z + 20);
     LZ.H.bakeMinimap(); LZ.H.clear();
   }
@@ -227,6 +228,7 @@
     if (g.fighters.every(f => f.state !== 'plane')) updateZone(dt);
     for (const f of g.fighters) updateFighter(f, dt);
     LZ.V.update(dt);
+    LZ.E.update(dt);
     K.updateBullets(dt);
     for (let i = g.nums.length - 1; i >= 0; i--) { g.nums[i].t -= dt; if (g.nums[i].t <= 0) g.nums.splice(i, 1); }
     g.hitMark -= dt; g.shake *= Math.pow(.01, dt);

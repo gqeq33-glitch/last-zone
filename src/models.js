@@ -184,6 +184,7 @@
   let itemMat = null;
   M.item = (it) => {
     const g = new T.Group(), spin = new T.Group(); g.add(spin);
+    if (it.drop) { const ring = new T.Mesh(new T.RingGeometry(1.1, 1.3, 28), new T.MeshBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: .6, side: T.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .05; g.add(ring); g.userData.spin = spin; return g; }   // 보급 상자는 events.js 가 큰 상자를 따로 그린다
     let col = 0xffffff;
     if (it.t === 'gun') { const gun = M.gun(it.gun); gun.scale.setScalar(1.7); gun.rotation.y = Math.PI / 2; spin.add(gun); col = LZ.CFG.GUNS[it.gun].color; }
     else if (it.t === 'armor') { col = LZ.CFG.ARMOR_COLOR[it.lv]; spin.add(box(.42, .5, .16, M.mat(col, { rough: .5 }))); spin.add(at(box(.3, .3, .05, M.mat(0x2a2c2e)), 0, .02, .1)); }

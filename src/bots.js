@@ -47,7 +47,20 @@
       f.seeT = f.target && W.canSee(f, f.target) ? 1 : 0;
       const outside = U.d2(f.x, f.z, z.nx, z.nz) > (z.nr * .85) ** 2 && (z.shrinking || z.timer < 25 || U.d2(f.x, f.z, z.cx, z.cz) > (z.r * .9) ** 2);
       if (outside && f.use) f.use = null;   // 자기장 밖에서는 회복보다 이동이 먼저
-      if (!f.target || !f.seeT) {
+      // 폭격 구역 안이면 건물로 숨거나 원 밖으로 피한다 (가장 먼저)
+      const red = LZ.E.inRed(f.x, f.z, 3);
+      if (red && !W.inBuilding(f.x, f.z)) {
+        const b = W.buildings.find(b => U.d2(f.x, f.z, b.x + b.w / 2, b.z + b.d / 2) < 14 * 14);
+        if (b) f.wander = { x: b.x + b.w / 2, z: b.z + b.d / 2, why: 'red' };
+        else { const a = Math.atan2(f.z - red.z, f.x - red.x), d = red.r + 6; f.wander = { x: red.x + Math.cos(a) * d, z: red.z + Math.sin(a) * d, why: 'red' }; }
+        if (f.use) f.use = null; f.target = f.seeT ? f.target : null;
+      } else if (f.wander && f.wander.why === 'red') f.wander = null;
+      // 보급 상자: 가까우면(돌격형은 더 멀리서도) 노린다
+      if (!red && (!f.target || !f.seeT) && !outside && (!f.wander || f.wander.why !== 'drop')) {
+        const D = (game.drops || []).find(d => d.state === 'land' && !d.opened && U.d2(f.x, f.z, d.x, d.z) < (Y.range < 1 ? 110 : 70) ** 2);
+        if (D && U.R() < .25) f.wander = { x: D.x, z: D.z, why: 'drop' };
+      }
+      if ((!f.target || !f.seeT) && !(f.wander && (f.wander.why === 'red' || f.wander.why === 'drop'))) {
         if (outside) f.wander = { x: z.nx + U.rr(-z.nr * .4, z.nr * .4), z: z.nz + U.rr(-z.nr * .4, z.nr * .4), why: 'zone' };
         else if (f.hp < 60 && !f.use && (f.meds.kit || (f.meds.band && f.hp < 75))) K.useMed(f, f.hp < 40 && f.meds.kit ? 'kit' : f.meds.band ? 'band' : 'kit');
         else if (f.boost < 20 && f.meds.drink && f.hp < 90 && !f.use) K.useMed(f, 'drink');

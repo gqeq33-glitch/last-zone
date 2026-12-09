@@ -177,6 +177,10 @@ LZ.CFG = {
   ZONES: [[30, 25, 100, .7], [24, 20, 56, 1.4], [20, 18, 30, 3], [16, 15, 12, 6], [12, 15, 0, 10]],
   ZONE_START: 215,
   PLANE: { dur: 20, alt: 60 }, CHUTE: 5,
+  // 보급 상자: 투하 시각(착지 뒤 초가 아니라 판 시작 후 초), 수송기 속도, 투하 높이, 낙하 속도(m/s), 연기 시간, 들어 있는 총(+3단계 조끼·구급상자·음료·중량탄)
+  AIRDROP: { times: [95, 185], planeSpeed: 38, alt: 55, fall: 5.5, smokeTime: 90, gun: 'sniper' },
+  // 폭격 구역: 첫 시각, 다음까지 간격, 반지름, 경고 시간, 폭격 시간, 초당 포탄 수, 폭발 반경·피해, 이 단계부터는 없음
+  REDZONE: { first: 75, every: [70, 110], radius: 20, warn: 7, dur: 8, rate: 3.2, blast: 3.4, dmg: 65, lastPhase: 3 },
   // 탈것(사륜 버기): 대수, 내구도, 최고 속도(m/s), 가속, 브레이크, 굴림 저항, 공기 저항, 회전, 몸체 반지름, 타는 거리, 물에서 속도, 후진 속도,
   //   부딪힘 피해가 시작되는 속도·배수(차/운전자), 치이기 최소 속도·배수, 폭발 반경·피해, 색
   VEHICLES: { count: 8, hp: 220, maxSpeed: 19, accel: 8.5, brake: 16, roll: 2.2, drag: .16, turn: 1.75, radius: 1.45, enter: 3.2, waterSpeed: 3, reverse: 6,
@@ -537,6 +541,7 @@ LZ.CFG = {
   let itemMat = null;
   M.item = (it) => {
     const g = new T.Group(), spin = new T.Group(); g.add(spin);
+    if (it.drop) { const ring = new T.Mesh(new T.RingGeometry(1.1, 1.3, 28), new T.MeshBasicMaterial({ color: 0xff5a3c, transparent: true, opacity: .6, side: T.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .05; g.add(ring); g.userData.spin = spin; return g; }   // 보급 상자는 events.js 가 큰 상자를 따로 그린다
     let col = 0xffffff;
     if (it.t === 'gun') { const gun = M.gun(it.gun); gun.scale.setScalar(1.7); gun.rotation.y = Math.PI / 2; spin.add(gun); col = LZ.CFG.GUNS[it.gun].color; }
     else if (it.t === 'armor') { col = LZ.CFG.ARMOR_COLOR[it.lv]; spin.add(box(.42, .5, .16, M.mat(col, { rough: .5 }))); spin.add(at(box(.3, .3, .05, M.mat(0x2a2c2e)), 0, .02, .1)); }
@@ -982,7 +987,8 @@ LZ.CFG = {
     const c = { guns: v.guns.filter(Boolean), ammo: { ...v.ammo }, meds: { ...v.meds }, armor: v.armor, armorHp: v.armorHp };
     if (c.guns.length || c.armor || Object.values(c.ammo).some(Boolean) || Object.values(c.meds).some(Boolean)) K.addItem(v.x + .8, v.z + .8, { t: 'box', c, owner: v.name });
     if (by && by !== v && by.alive) by.kills++;
-    const msg = kind === 'zone' && (!by || !by.alive || by === v) ? `${v.name} — 자기장에 쓰러짐` : `${by ? by.name : '?'} ▸ ${v.name}`;
+    const why = { zone: '자기장에', bomb: '폭격에', car: '차 폭발에', fall: '사고로' }[kind] || '알 수 없는 이유로';
+    const msg = (kind === 'zone' && (!by || !by.alive || by === v)) || !by || by === v ? `${v.name} — ${why} 쓰러짐` : `${by.name} ▸ ${v.name}`;
     LZ.H.feed(msg, (by && !by.bot) || !v.bot);
     LZ.FX.burst(v.x, v.y + 1, v.z, 18, 'blood');
     if (by && !by.bot && v !== by) { LZ.H.toast(`${v.name} 처치! (${by.kills}킬)`); LZ.A.play('kill'); LZ.H.announce(`${v.name} 처치. 남은 사람 ${g.alive}명`); }
@@ -1233,6 +1239,140 @@ LZ.CFG = {
 
 </script>
 <script>
+/* ===== src/events.js ===== */
+'use strict';
+// 판 중간 사건: ① 보급 상자 투하(비행기가 지나가며 낙하산 상자를 떨어뜨리고, 붉은 연기로 위치를 알린다)
+//              ② 폭격 구역(경고 후 몇 초 동안 원 안 무작위 지점에 폭발. 건물 안은 안전)
+(() => {
+  const T = window.THREE, C = LZ.CFG, U = LZ.U, W = LZ.W, K = LZ.K, M = LZ.M;
+  const E = LZ.E = {};
+  const G = () => LZ.game;
+  let scene = null;
+
+  /* ---------- 모양 ---------- */
+  function crateMesh() {
+    const g = new T.Group(), body = M.mat(0xb8352b, { rough: .6 }), band = M.mat(0xf1ece0), metal = M.mat(0x3b3f42, { metal: .4, rough: .5 });
+    const b = new T.Mesh(new T.BoxGeometry(1.4, 1.1, 1.4), body); b.position.y = .55; g.add(b);
+    for (const z of [-.45, .45]) { const s = new T.Mesh(new T.BoxGeometry(1.44, 1.14, .16), band); s.position.set(0, .55, z); g.add(s); }
+    const lid = new T.Mesh(new T.BoxGeometry(1.46, .12, 1.46), metal); lid.position.y = 1.12; g.add(lid);
+    g.traverse(o => { if (o.isMesh) { o.castShadow = !!M.shadowOn; o.receiveShadow = !!M.shadowOn; } });
+    return g;
+  }
+  // 붉은 연기 기둥: 투명한 다면체 몇 개가 위로 올라가며 커지고 옅어진다
+  function smokeMesh() {
+    const g = new T.Group(), geo = new T.IcosahedronGeometry(1, 0);
+    for (let i = 0; i < 9; i++) { const m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: 0xd8453a, emissive: 0x5a1410, transparent: true, opacity: .5, depthWrite: false, flatShading: true })); m.userData.k = i / 9; g.add(m); }
+    return g;
+  }
+  function ringMesh(color) {
+    const m = new T.Mesh(new T.CircleGeometry(1, 48), new T.MeshBasicMaterial({ color, transparent: true, opacity: .22, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; const edge = new T.Mesh(new T.RingGeometry(.97, 1, 64), new T.MeshBasicMaterial({ color, transparent: true, opacity: .7, depthWrite: false, side: T.DoubleSide })); m.add(edge); edge.position.z = .01;
+    return m;
+  }
+
+  /* ---------- 시작 ---------- */
+  E.init = sc => {
+    scene = sc;
+    const D = C.AIRDROP, R = C.REDZONE;
+    const g = G(); g.drops = []; g.reds = [];
+    g.dropPlan = D.times.map(t => t + U.rr(-8, 8));
+    g.redNext = R.first + U.rr(-10, 10);
+  };
+  // 안전지대 안, 섬 위, 건물·벽에 걸리지 않는 곳
+  function spot(cx, cz, r, pad = 2) {
+    for (let i = 0; i < 60; i++) {
+      const a = U.rr(0, U.TAU), d = Math.sqrt(U.R()) * r, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+      if (!W.onIsland(x, z, 14) || W.inBuilding(x, z)) continue;
+      const c = { x, z, r: pad }; W.pushOut(c); if (!c.hitWall) return { x, z };
+    }
+    return null;
+  }
+
+  /* ---------- ① 보급 상자 ---------- */
+  E.dropAt = (x, z) => {
+    const g = G(), D = C.AIRDROP, a = U.rr(0, U.TAU), L = 220;
+    const plane = M.plane(); plane.scale.setScalar(.8); scene.add(plane);
+    const d = { x, z, y: D.alt, state: 'plane', px: x - Math.cos(a) * L, pz: z - Math.sin(a) * L, ex: x + Math.cos(a) * L, ez: z + Math.sin(a) * L, t: 0, plane, crate: null, chute: null, smoke: null, item: null, opened: false };
+    plane.rotation.y = Math.atan2(d.ex - d.px, d.ez - d.pz);
+    g.drops.push(d);
+    LZ.H.toast('보급 상자 수송기 접근! 지도의 붉은 표시를 보세요'); LZ.A.play('zone');
+    return d;
+  };
+  function updateDrops(dt) {
+    const g = G(), D = C.AIRDROP;
+    if (g.dropPlan.length && g.t >= g.dropPlan[0] && g.fighters.every(f => f.state !== 'plane')) {
+      g.dropPlan.shift(); const z = g.zone, p = spot(z.nx || z.cx, z.nz || z.cz, Math.max(10, (z.nr || z.r) * .8)) || spot(z.cx, z.cz, z.r * .7);
+      if (p) E.dropAt(p.x, p.z);
+    }
+    for (const d of g.drops) {
+      if (d.state === 'plane' || d.planeGone === false) {
+        d.t += dt; const k = d.t * D.planeSpeed / 440, px = U.lerp(d.px, d.ex, k), pz = U.lerp(d.pz, d.ez, k);
+        d.plane.position.set(px, D.alt + 14, pz);
+        if (d.state === 'plane' && k >= .5) { d.state = 'fall'; d.planeGone = false; d.crate = crateMesh(); d.chute = M.chute(); d.chute.scale.setScalar(1.3); scene.add(d.crate); scene.add(d.chute); }
+        if (k >= 1) { scene.remove(d.plane); d.planeGone = true; }
+      }
+      if (d.state === 'fall') {
+        d.y -= D.fall * dt; const gy = W.height(d.x, d.z);
+        d.crate.position.set(d.x, Math.max(gy, d.y), d.z); d.crate.rotation.y += dt * .4; d.chute.position.set(d.x, Math.max(gy, d.y) - .6, d.z);
+        if (d.y <= gy) {
+          d.state = 'land'; scene.remove(d.chute); d.crate.position.y = gy; d.smoke = smokeMesh(); d.smoke.position.set(d.x, gy, d.z); scene.add(d.smoke);
+          d.item = K.addItem(d.x, d.z, { t: 'box', drop: true, owner: '보급', c: { guns: [{ type: D.gun, mag: C.GUNS[D.gun].mag }], ammo: { heavy: 40, light: 0, shell: 0 }, meds: { kit: 1, drink: 2, band: 0 }, armor: 3, armorHp: C.ARMOR[3].hp } });
+          LZ.FX.burst(d.x, gy + .3, d.z, 16, 'dust'); G().sound('land', { x: d.x, z: d.z });
+        }
+      }
+      if (d.state === 'land') {
+        if (d.item && !g.items.includes(d.item)) { d.opened = true; d.item = null; }
+        d.smokeT = (d.smokeT || 0) + dt;
+        if (d.smoke) { d.smoke.visible = d.smokeT < D.smokeTime; for (const m of d.smoke.children) { const k = (m.userData.k + d.smokeT * .12) % 1; m.position.set(Math.sin(k * 9 + m.userData.k * 20) * (.4 + k * 1.5), 1 + k * 16, Math.cos(k * 7) * (.4 + k * 1.2)); m.scale.setScalar(.6 + k * 2.6); m.material.opacity = .55 * (1 - k); } }
+        if (d.opened && !d.crateDim) { d.crateDim = true; d.crate.traverse(o => { if (o.isMesh && o.material.color) { o.material = o.material.clone(); o.material.color.multiplyScalar(.5); } }); d.crate.scale.y = .6; }   // 빈 상자는 어둡고 낮게
+      }
+    }
+  }
+
+  /* ---------- ② 폭격 구역 ---------- */
+  E.redAt = (x, z, r = C.REDZONE.radius) => {
+    const g = G(), R = C.REDZONE, ring = ringMesh(0xff3b2f); ring.scale.set(r, r, 1); ring.position.set(x, W.height(x, z) + .15, z); scene.add(ring);
+    const red = { x, z, r, warn: R.warn, left: R.dur, next: 0, ring };
+    g.reds.push(red);
+    const me = g.me; if (me.alive && U.d2(me.x, me.z, x, z) < (r + 30) ** 2) LZ.H.toast('⚠ 폭격 예고! 붉은 원에서 벗어나거나 건물 안으로');
+    else LZ.H.toast('폭격 구역이 지정됐어요 (지도의 붉은 원)');
+    LZ.A.play('zone');
+    return red;
+  };
+  E.inRed = (x, z, pad = 0) => { const g = G(); return (g.reds || []).find(r => U.d2(x, z, r.x, r.z) < (r.r + pad) ** 2) || null; };
+  function updateReds(dt) {
+    const g = G(), R = C.REDZONE;
+    if (g.t >= g.redNext && g.fighters.every(f => f.state !== 'plane') && g.zone.phase < R.lastPhase) {
+      g.redNext = g.t + U.rr(R.every[0], R.every[1]);
+      const z = g.zone, p = spot(z.cx, z.cz, Math.max(5, z.r - R.radius * .5), 1);
+      if (p) E.redAt(p.x, p.z);
+    }
+    for (let i = g.reds.length - 1; i >= 0; i--) {
+      const r = g.reds[i];
+      r.ring.material.opacity = r.warn > 0 ? .12 + .1 * Math.abs(Math.sin(g.t * 4)) : .25;
+      if (r.warn > 0) { r.warn -= dt; continue; }
+      r.left -= dt; r.next -= dt;
+      while (r.next <= 0) {
+        r.next += 1 / R.rate;
+        const a = U.rr(0, U.TAU), d = Math.sqrt(U.R()) * r.r, x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d, y = W.height(x, z);
+        LZ.FX.burst(x, y + .5, z, 16, 'spark'); LZ.FX.burst(x, y + .3, z, 20, 'dust'); g.sound('boom', { x, z });
+        if (U.d2(x, z, g.me.x, g.me.z) < 30 * 30) g.shake = Math.max(g.shake, .7);
+        for (const f of g.fighters) {
+          if (!f.alive || f.state !== 'ground') continue;
+          const dd = Math.sqrt(U.d2(f.x, f.z, x, z)); if (dd > R.blast) continue;
+          if (W.inBuilding(f.x, f.z)) continue;   // 지붕 아래는 안전
+          K.hurt(f, R.dmg * (1 - dd / R.blast * .5), null, 'bomb');
+        }
+        for (const v of (LZ.V ? LZ.V.list : [])) if (!v.dead && U.d2(v.x, v.z, x, z) < (R.blast + 1) ** 2) LZ.V.damage(v, R.dmg, null);
+      }
+      if (r.left <= 0) { scene.remove(r.ring); g.reds.splice(i, 1); }
+    }
+  }
+  E.update = dt => { updateDrops(dt); updateReds(dt); };
+})();
+
+</script>
+<script>
 /* ===== src/bots.js ===== */
 'use strict';
 // 봇: 살펴보기(0.2초마다) → 싸우기 / 쫓기 / 회복 / 줍기 / 안전지대로 이동. 성격(돌격·균형·잠복)마다 거리·끈기·자리 지키기가 다르다
@@ -1283,7 +1423,20 @@ LZ.CFG = {
       f.seeT = f.target && W.canSee(f, f.target) ? 1 : 0;
       const outside = U.d2(f.x, f.z, z.nx, z.nz) > (z.nr * .85) ** 2 && (z.shrinking || z.timer < 25 || U.d2(f.x, f.z, z.cx, z.cz) > (z.r * .9) ** 2);
       if (outside && f.use) f.use = null;   // 자기장 밖에서는 회복보다 이동이 먼저
-      if (!f.target || !f.seeT) {
+      // 폭격 구역 안이면 건물로 숨거나 원 밖으로 피한다 (가장 먼저)
+      const red = LZ.E.inRed(f.x, f.z, 3);
+      if (red && !W.inBuilding(f.x, f.z)) {
+        const b = W.buildings.find(b => U.d2(f.x, f.z, b.x + b.w / 2, b.z + b.d / 2) < 14 * 14);
+        if (b) f.wander = { x: b.x + b.w / 2, z: b.z + b.d / 2, why: 'red' };
+        else { const a = Math.atan2(f.z - red.z, f.x - red.x), d = red.r + 6; f.wander = { x: red.x + Math.cos(a) * d, z: red.z + Math.sin(a) * d, why: 'red' }; }
+        if (f.use) f.use = null; f.target = f.seeT ? f.target : null;
+      } else if (f.wander && f.wander.why === 'red') f.wander = null;
+      // 보급 상자: 가까우면(돌격형은 더 멀리서도) 노린다
+      if (!red && (!f.target || !f.seeT) && !outside && (!f.wander || f.wander.why !== 'drop')) {
+        const D = (game.drops || []).find(d => d.state === 'land' && !d.opened && U.d2(f.x, f.z, d.x, d.z) < (Y.range < 1 ? 110 : 70) ** 2);
+        if (D && U.R() < .25) f.wander = { x: D.x, z: D.z, why: 'drop' };
+      }
+      if ((!f.target || !f.seeT) && !(f.wander && (f.wander.why === 'red' || f.wander.why === 'drop'))) {
         if (outside) f.wander = { x: z.nx + U.rr(-z.nr * .4, z.nr * .4), z: z.nz + U.rr(-z.nr * .4, z.nr * .4), why: 'zone' };
         else if (f.hp < 60 && !f.use && (f.meds.kit || (f.meds.band && f.hp < 75))) K.useMed(f, f.hp < 40 && f.meds.kit ? 'kit' : f.meds.band ? 'band' : 'kit');
         else if (f.boost < 20 && f.meds.drink && f.hp < 90 && !f.use) K.useMed(f, 'drink');
@@ -1395,7 +1548,7 @@ LZ.CFG = {
     const status = me.reload > 0 ? '장전 중…' : me.use ? `${C.MEDS[me.use.k].name} 사용 중…` : '';
     set('status', status);
     const F = LZ.I.isTouch ? '' : 'F: ', P = g.prompt;
-    const pr = P && me.alive && me.state === 'ground' ? (P.t === 'box' ? `${F}${P.owner}의 상자 열기` : P.t === 'car' ? `${F}버기 타기 (내구도 ${Math.ceil(P.v.hp / C.VEHICLES.hp * 100)}%)` : P.t === 'drive' ? `${F}내리기 · 내구도 ${Math.ceil(P.v.hp / C.VEHICLES.hp * 100)}% · ${Math.round(Math.abs(P.v.speed) * 3.6)}km/h` : `${F}${C.GUNS[P.gun].name}(으)로 바꾸기`) : '';
+    const pr = P && me.alive && me.state === 'ground' ? (P.t === 'box' ? (P.drop ? `${F}보급 상자 열기 (좋은 장비!)` : `${F}${P.owner}의 상자 열기`) : P.t === 'car' ? `${F}버기 타기 (내구도 ${Math.ceil(P.v.hp / C.VEHICLES.hp * 100)}%)` : P.t === 'drive' ? `${F}내리기 · 내구도 ${Math.ceil(P.v.hp / C.VEHICLES.hp * 100)}% · ${Math.round(Math.abs(P.v.speed) * 3.6)}km/h` : `${F}${C.GUNS[P.gun].name}(으)로 바꾸기`) : '';
     set('prompt', pr); $('prompt').hidden = !pr; $('btnPick').hidden = !pr;
     set('btnPick', P && P.t === 'car' ? '타기' : P && P.t === 'drive' ? '내리기' : '줍기·열기');
     $('prompt').classList.toggle('drive', !!P && P.t === 'drive');
@@ -1433,6 +1586,8 @@ LZ.CFG = {
       mc.fillStyle = 'rgba(60,110,255,.35)'; mc.beginPath(); mc.rect(0, 0, S, S); mc.arc(z.cx * k, z.cz * k, Math.max(.5, z.r * k), 0, U.TAU, true); mc.fill('evenodd');
       mc.strokeStyle = 'rgba(120,170,255,1)'; mc.lineWidth = 2; mc.beginPath(); mc.arc(z.cx * k, z.cz * k, Math.max(.5, z.r * k), 0, U.TAU); mc.stroke();
       if (z.nr > 0) { mc.strokeStyle = '#fff'; mc.setLineDash([4, 3]); mc.beginPath(); mc.arc(z.nx * k, z.nz * k, z.nr * k, 0, U.TAU); mc.stroke(); mc.setLineDash([]); }
+      for (const r of g.reds || []) { mc.fillStyle = r.warn > 0 ? 'rgba(255,60,40,.25)' : 'rgba(255,40,30,.45)'; mc.strokeStyle = '#ff4a3a'; mc.lineWidth = 1.5; mc.beginPath(); mc.arc(r.x * k, r.z * k, r.r * k, 0, U.TAU); mc.fill(); mc.stroke(); }
+      for (const d of g.drops || []) { if (d.opened) continue; const x = d.x * k, y = d.z * k, pulse = 4 + Math.sin(g.t * 6) * 1.5; mc.fillStyle = '#ff3b2f'; mc.strokeStyle = '#fff'; mc.lineWidth = 1.5; mc.fillRect(x - pulse / 2, y - pulse / 2, pulse, pulse); mc.strokeRect(x - pulse / 2 - 1, y - pulse / 2 - 1, pulse + 2, pulse + 2); }
       for (const v of LZ.V.list) { if (v.dead || v.driver === me) continue; mc.save(); mc.translate(v.x * k, v.z * k); mc.rotate(v.ang); mc.fillStyle = '#ffd34d'; mc.strokeStyle = 'rgba(0,0,0,.6)'; mc.lineWidth = 1; mc.fillRect(-3, -2, 6, 4); mc.strokeRect(-3, -2, 6, 4); mc.restore(); }
       const P = g.plane; if (P.t < C.PLANE.dur) { mc.strokeStyle = 'rgba(255,255,255,.7)'; mc.setLineDash([3, 3]); mc.beginPath(); mc.moveTo(P.sx * k, P.sz * k); mc.lineTo(P.ex * k, P.ez * k); mc.stroke(); mc.setLineDash([]); }
       const px = me.state === 'plane' ? P.x : me.x, pz = me.state === 'plane' ? P.z : me.z;
@@ -1540,6 +1695,7 @@ LZ.CFG = {
     g.zone.timer = C.ZONES[0][0] + 15; g.zone.dps = C.ZONES[0][3]; nextCircle();
     spawnLoot();
     LZ.V.spawn(scene);
+    LZ.E.init(scene);
     camPos.set(g.plane.x, C.PLANE.alt + 20, g.plane.z + 20);
     LZ.H.bakeMinimap(); LZ.H.clear();
   }
@@ -1673,6 +1829,7 @@ LZ.CFG = {
     if (g.fighters.every(f => f.state !== 'plane')) updateZone(dt);
     for (const f of g.fighters) updateFighter(f, dt);
     LZ.V.update(dt);
+    LZ.E.update(dt);
     K.updateBullets(dt);
     for (let i = g.nums.length - 1; i >= 0; i--) { g.nums[i].t -= dt; if (g.nums[i].t <= 0) g.nums.splice(i, 1); }
     g.hitMark -= dt; g.shake *= Math.pow(.01, dt);
