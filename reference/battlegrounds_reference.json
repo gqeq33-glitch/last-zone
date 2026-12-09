@@ -41,7 +41,7 @@
   ],
   "quality": [
     { "id": "shadow", "name": "그림자", "w": 2, "detect": "R.shadowMap.enabled", "plan": "이미 있음" },
-    { "id": "tone", "name": "영화 같은 색 처리(톤 매핑)", "w": 2, "detect": "R.toneMapping !== 0", "plan": "renderer.toneMapping = ACESFilmicToneMapping, outputEncoding sRGB, 빛 세기 다시 맞춤" },
+    { "id": "tone", "name": "색 처리 설정(톤 매핑 검토)", "w": 1, "detect": "!!(LZ.CFG.LOOK && 'tone' in LZ.CFG.LOOK)", "plan": "config LOOK.tone 으로 켜고 끌 수 있게 하고 비교 촬영으로 고른다. 12-09 비교: ACES 는 저폴리곤의 밝은 색을 바래게 해 끔" },
     { "id": "sky", "name": "하늘(그라데이션·구름·해)", "w": 2, "detect": "!!(S.background && S.background.isTexture) || S.children.some(o => o.userData && o.userData.sky)", "plan": "큰 구에 셰이더 그라데이션 하늘 + 직접 그린 구름 판, 해 위치를 빛 방향과 맞춤 (userData.sky = true)" },
     { "id": "tris", "name": "장면 정밀도 (삼각형 12만 개 이상)", "w": 2, "detect": "I.render.triangles >= 120000", "plan": "지형 격자 촘촘히, 나무·바위 모양 단계 늘림, 멀리는 낮은 단계(LOD)" },
     { "id": "foliage", "name": "풀·식물 밀도 (반복 물체 3000개 이상)", "w": 2, "detect": "(() => { let n = 0; S.traverse(o => { if (o.isInstancedMesh) n += o.count; }); return n >= 3000; })()", "plan": "풀 덤불을 InstancedMesh 로 수천 개, 바람에 흔들리는 셰이더" },

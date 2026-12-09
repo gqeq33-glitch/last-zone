@@ -191,6 +191,8 @@ LZ.CFG = {
   UNIFORMS: [0xc0654a, 0x5f8f74, 0xc9a65a, 0x7a6a9c, 0x4f86a8, 0xb86b3c, 0x8b7d70, 0x6f8f55, 0xa98457, 0x56789a, 0xb5a14a, 0x9a6070],
   // 화질: 높음은 그림자·안티에일리어싱·높은 해상도, 낮음은 끔
   QUALITY: { high: { shadow: 2048, pixel: 1.5, aa: true, fx: 1 }, low: { shadow: 0, pixel: 1, aa: false, fx: .5 } },
+  // 화면 색: 영화식 톤 매핑 사용 여부와 노출(밝기), 빛 세기 배수, 하늘 위·중간 색, 안개(지평선) 색
+  LOOK: { tone: false, exposure: 1.25, light: 1, skyTop: 0x3f78c4, skyMid: 0x7fb0dd, fog: 0x93bcd8 },
   CAM: { height: 11.5, back: 8.5, sniperMul: 1.45, airMul: 1.8, carMul: 1.45 }
 };
 
@@ -522,6 +524,17 @@ LZ.CFG = {
   };
   M.chute = () => { const g = new T.Group(); const cm = M.mat(0xe0d6c4, { side: T.DoubleSide }); const can = new T.Mesh(new T.SphereGeometry(1.6, 10, 5, 0, Math.PI * 2, 0, Math.PI * .4), cm); can.position.y = 3.6; g.add(can); for (const x of [-1, 1]) for (const z of [-1, 1]) { const l = cyl(.01, .01, 2.6, M.mat(0x333333), 3); l.position.set(x * .55, 2.3, z * .55); l.rotation.set(z * .35, 0, -x * .35); g.add(l); } g.userData.canopy = cm; return g; };
   // 바닥 물건: 총은 실제 모양, 조끼·회복·탄약은 상자 모양 + 바닥 고리
+  // 여러 조각을 색 정보와 함께 한 덩어리로 합친다 (차 한 대를 몇 번 만에 그리게 해서 휴대폰에서도 가볍게)
+  M.collapse = (group, mat) => {
+    group.updateMatrixWorld(true); const inv = new T.Matrix4().copy(group.matrixWorld).invert(), parts = [];
+    group.traverse(o => { if (!o.isMesh) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)); parts.push([g, o.material.color, o.material.emissive]); });
+    let n = 0; for (const [g] of parts) n += g.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let k = 0;
+    for (const [g, c, em] of parts) { const cnt = g.attributes.position.count; pos.set(g.attributes.position.array, k * 3); nor.set(g.attributes.normal.array, k * 3); const r = Math.min(1, c.r + (em ? em.r : 0)), gg = Math.min(1, c.g + (em ? em.g : 0)), b = Math.min(1, c.b + (em ? em.b : 0)); for (let i = 0; i < cnt; i++) { col[(k + i) * 3] = r; col[(k + i) * 3 + 1] = gg; col[(k + i) * 3 + 2] = b; } k += cnt; g.dispose(); }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.computeBoundingSphere();
+    return new T.Mesh(geo, mat);
+  };
+  let itemMat = null;
   M.item = (it) => {
     const g = new T.Group(), spin = new T.Group(); g.add(spin);
     let col = 0xffffff;
@@ -530,6 +543,9 @@ LZ.CFG = {
     else if (it.t === 'ammo') { col = 0xe8d9a8; spin.add(box(.34, .22, .22, M.mat(0x5b6b3c))); spin.add(at(box(.3, .04, .2, M.mat(0xe0c060, { metal: .5, rough: .4 })), 0, .13, 0)); }
     else if (it.t === 'box') { col = 0xffd166; const b = box(.8, .55, .55, M.mat(0xc9a14a, { rough: .6 })); spin.add(b); spin.add(at(box(.82, .08, .57, M.mat(0x6b4a12)), 0, .1, 0)); }
     else { col = it.t === 'drink' ? 0x7fd8ff : 0xff7a7a; spin.add(box(.32, it.t === 'kit' ? .26 : .18, it.t === 'drink' ? .14 : .24, M.mat(it.t === 'drink' ? 0x3a8fd9 : 0xf4f1e8))); const cr = M.mat(it.t === 'drink' ? 0xffffff : 0xd94a4a); spin.add(at(box(.18, .05, .01, cr), 0, 0, (it.t === 'drink' ? .07 : .12) + .006)); spin.add(at(box(.05, .18, .01, cr), 0, 0, (it.t === 'drink' ? .07 : .12) + .006)); }
+    // 조각을 한 덩어리로 합쳐 물건 하나를 한 번에 그린다 (바닥 물건이 수백 개라 그리기 횟수가 크게 준다)
+    if (!itemMat || itemMat.__q !== Q) { itemMat = M.mat(0xffffff, { vc: true, rough: .55, metal: .1 }); itemMat.__q = Q; }
+    const one = M.collapse(spin, itemMat); while (spin.children.length) spin.remove(spin.children[0]); spin.add(one);
     spin.position.y = .55;
     const ring = new T.Mesh(new T.RingGeometry(.42, .55, 20), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .55, side: T.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = .04; g.add(ring);
@@ -648,7 +664,7 @@ LZ.CFG = {
     const root = W.root = new T.Group(); scene.add(root);
     const M = LZ.M, sh = !!LZ.M.shadowOn;
     // 지형: 높이와 색(모래·풀·흙길·어두운 풀)
-    const S = C.WORLD, SEG = 120, tg = new T.PlaneGeometry(S, S, SEG, SEG); tg.rotateX(-Math.PI / 2);
+    const S = C.WORLD, SEG = sh ? 180 : 120, tg = new T.PlaneGeometry(S, S, SEG, SEG); tg.rotateX(-Math.PI / 2);
     const tp = tg.attributes.position, tc = new Float32Array(tp.count * 3), cSand = new T.Color(0xd9c58e), cGrass = new T.Color(0x5f8a43), cGrass2 = new T.Color(0x4b7536), cRoad = new T.Color(0x9b8466), cDeep = new T.Color(0x8a7a55), tmp = new T.Color();
     for (let i = 0; i < tp.count; i++) {
       const x = tp.getX(i) + S / 2, z = tp.getZ(i) + S / 2, h = W.terrainHeight(x, z); tp.setY(i, h);
@@ -708,6 +724,35 @@ LZ.CFG = {
     const bush = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), M.mat(0x4c7a38), W.bushes.length * 2);
     W.bushes.forEach((b, i) => { const y = W.height(b.x, b.z); for (let k = 0; k < 2; k++) { m4.compose(v.set(b.x + (k ? .5 : -.4) * b.r, y + .5 * b.r, b.z + (k ? -.3 : .3) * b.r), q.setFromEuler(e.set(k, k * 2, 0)), sc.set(b.r, b.r * .75, b.r)); bush.setMatrixAt(i * 2 + k, m4); } });
     bush.receiveShadow = sh; bush.instanceMatrix.needsUpdate = true; root.add(bush);
+    // 풀 덤불: 가는 잎 5장짜리 모양을 수천 개 (화질 낮음은 적게). 바람에 흔들리게 정점 셰이더를 조금 고친다
+    {
+      const N = sh ? 5200 : 1600, blades = 5, gp = new Float32Array(blades * 18), gc = new Float32Array(blades * 18);
+      for (let k = 0; k < blades; k++) {
+        const a = k / blades * Math.PI + (k % 2) * .4, w = .14, h = .55 + (k % 3) * .14, lx = Math.cos(a + 1.2) * .12, lz = Math.sin(a + 1.2) * .12, cx = Math.cos(a) * w, cz = Math.sin(a) * w, ox = Math.cos(a * 2.3) * .1, oz = Math.sin(a * 1.7) * .1;
+        // 앞면·뒷면을 따로 만들어(감는 순서 반대) 양쪽 모두 위를 향한 법선으로 같은 밝기가 되게 한다
+        gp.set([ox - cx, 0, oz - cz, ox + cx, 0, oz + cz, ox + lx, h, oz + lz, ox + cx, 0, oz + cz, ox - cx, 0, oz - cz, ox + lx, h, oz + lz], k * 18);
+        gc.set([.78, .82, .7, .78, .82, .7, 1.15, 1.18, .95, .78, .82, .7, .78, .82, .7, 1.15, 1.18, .95], k * 18);
+      }
+      const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(gp, 3)); gg.setAttribute('color', new T.BufferAttribute(gc, 3)); gg.computeVertexNormals();
+      const nrm = gg.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);   // 위를 향한 법선: 양면이 같은 밝기
+      const gm = M.mat(0xffffff, { vc: true, flat: false, rough: 1 });
+      W.windTime = { value: 0 };
+      gm.onBeforeCompile = s => { s.uniforms.uWind = W.windTime; s.vertexShader = 'uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        float hh = max(position.y, 0.0); vec4 ip = instanceMatrix[3];
+        transformed.x += sin(uWind * 1.9 + ip.x * .31 + ip.z * .17) * .16 * hh;
+        transformed.z += cos(uWind * 1.4 + ip.z * .27 + ip.x * .11) * .1 * hh;
+        #endif`); };
+      const grass = new T.InstancedMesh(gg, gm, N); let n = 0;
+      for (let tries = 0; n < N && tries < N * 6; tries++) {
+        // 덤불끼리 모이도록: 가끔 새 중심을 고르고 그 주변에 뿌린다
+        const x = (tries % 7 === 0 || !grass.__c) ? (grass.__c = [U.rr(0, S), U.rr(0, S)])[0] : grass.__c[0] + U.rr(-5, 5), z = tries % 7 === 0 ? grass.__c[1] : grass.__c[1] + U.rr(-5, 5);
+        if (!W.onIsland(x, z, 16) || nearRoad(x, z) < 2.4 || W.inBuilding(x, z) || W.terrainHeight(x, z) < .05) continue;
+        const s = U.rr(.7, 1.35); m4.compose(v.set(x, W.height(x, z) - .02, z), q.setFromEuler(e.set(0, U.rr(0, 6.3), 0)), sc.set(s, s * U.rr(.8, 1.3), s)); grass.setMatrixAt(n, m4);
+        col.setHSL(.25 + U.R() * .06, .55, .4 + U.R() * .08); grass.setColorAt(n, col); n++;
+      }
+      grass.count = n; grass.receiveShadow = sh; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true; grass.frustumCulled = false; root.add(grass); W.grass = grass;
+    }
     // 자기장 벽(푸른 막)과 다음 안전지대 표시
     W.zoneWall = new T.Mesh(new T.CylinderGeometry(1, 1, 60, 96, 1, true), new T.MeshBasicMaterial({ color: 0x4a7dff, transparent: true, opacity: .28, side: T.DoubleSide, depthWrite: false }));
     W.zoneWall.position.y = 20; root.add(W.zoneWall);
@@ -988,6 +1033,7 @@ LZ.CFG = {
   /* ---------- 모양 ---------- */
   const box = (w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
   const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+  const collapse = (g, m) => M.collapse(g, m);
   V.model = color => {
     const g = new T.Group(), body = new T.Group(); g.add(body);
     const paint = M.mat(color, { rough: .55, metal: .15 }), dark = M.mat(0x2b2e30), metal = M.mat(0x8d9399, { rough: .35, metal: .6 }), seat = M.mat(0x5a4636), tire = M.mat(0x1d1f21, { rough: 1 }), hub = M.mat(0xb8bcc0, { rough: .4, metal: .5 });
@@ -1019,8 +1065,12 @@ LZ.CFG = {
       for (let k = 0; k < 3; k++) { const tread = box(.36, .07, .16, dark); tread.rotation.x = k * Math.PI / 3; w.add(tread); }
       wheels.push(w); if (front) steer.push(pivot);
     }
+    // 조각들을 합친다: 몸체 1덩어리 + 바퀴 4개
+    const vm = M.mat(0xffffff, { vc: true, rough: .6, metal: .15 });
+    const bodyMesh = collapse(body, vm); g.remove(body); const b2 = new T.Group(); b2.add(bodyMesh); g.add(b2);
+    const wheels2 = wheels.map(w => { const p = w.parent, m = collapse(w, vm); p.remove(w); const ng = new T.Group(); ng.add(m); p.add(ng); return ng; });
     g.traverse(o => { if (o.isMesh) { o.castShadow = !!M.shadowOn; o.receiveShadow = !!M.shadowOn; } });
-    g.userData = { body, wheels, steer, paint };
+    g.userData = { body: b2, wheels: wheels2, steer, mat: vm };
     return g;
   };
 
@@ -1417,6 +1467,8 @@ LZ.CFG = {
     renderer = new T.WebGLRenderer({ antialias: Q.aa, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(Q.pixel, devicePixelRatio || 1));
     renderer.shadowMap.enabled = !!Q.shadow; renderer.shadowMap.type = T.PCFSoftShadowMap;
+    // 영화식 톤 매핑(ACES)은 비교 촬영(12-09)에서 저폴리곤의 밝은 색을 바래게 해 끈다. C.LOOK.tone 을 켜면 다시 쓸 수 있다
+    renderer.toneMapping = C.LOOK.tone ? T.ACESFilmicToneMapping : T.NoToneMapping; renderer.toneMappingExposure = C.LOOK.exposure;
     renderer.domElement.id = 'gl'; renderer.domElement.setAttribute('aria-label', '라스트 존 게임 화면');
     document.body.prepend(renderer.domElement);
     M.setQuality(Q); M.shadowOn = !!Q.shadow;
@@ -1425,13 +1477,36 @@ LZ.CFG = {
   }
   function setupScene() {
     scene = new T.Scene();
-    scene.background = new T.Color(0x8fb8d6); scene.fog = new T.Fog(0x8fb8d6, 60, 190);
+    scene.background = new T.Color(C.LOOK.fog); scene.fog = new T.Fog(C.LOOK.fog, 60, 190);
     camera = new T.PerspectiveCamera(50, innerWidth / innerHeight, .5, 600);
-    hemi = new T.HemisphereLight(0xcfe6ff, 0x4a5a32, .5); scene.add(hemi);
-    sun = new T.DirectionalLight(0xfff1d6, .78); sun.position.set(60, 90, 40); scene.add(sun); scene.add(sun.target);
+    hemi = new T.HemisphereLight(0xcfe6ff, 0x4a5a32, .5 * C.LOOK.light); scene.add(hemi);
+    makeSky();
+    sun = new T.DirectionalLight(0xfff1d6, .78 * C.LOOK.light); sun.position.set(60, 90, 40); scene.add(sun); scene.add(sun.target);
     const Q = C.QUALITY[quality];
     if (Q.shadow) { sun.castShadow = true; sun.shadow.mapSize.set(Q.shadow, Q.shadow); const s = sun.shadow.camera; s.left = -38; s.right = 38; s.top = 38; s.bottom = -38; s.near = 10; s.far = 220; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; }
     scene.add(new T.AmbientLight(0xffffff, .08));
+  }
+  // 하늘: 큰 구 안쪽에 위는 짙은 파랑, 지평선은 안개색으로 이어지는 그라데이션과 해 빛무리. 구름은 낮은 다면체 뭉치
+  let sky = null, clouds = null;
+  function makeSky() {
+    const L = C.LOOK, sunDir = new T.Vector3(60, 90, 40).normalize();
+    const mat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
+      uniforms: { top: { value: new T.Color(L.skyTop) }, mid: { value: new T.Color(L.skyMid) }, hor: { value: new T.Color(L.fog) }, sunDir: { value: sunDir } },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 hor; uniform vec3 sunDir; varying vec3 vDir; void main(){ float h = clamp(vDir.y, -1.0, 1.0); vec3 c = h > 0.0 ? mix(mix(hor, mid, smoothstep(0.0, .25, h)), top, smoothstep(.25, .9, h)) : hor; float s = max(dot(normalize(vDir), sunDir), 0.0); c += vec3(1.0, .92, .75) * (pow(s, 600.0) * 1.6 + pow(s, 12.0) * .18); gl_FragColor = vec4(c, 1.0); }' });
+    sky = new T.Mesh(new T.SphereGeometry(520, 24, 14), mat); sky.userData.sky = true; sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+    // 구름: 여러 개의 다면체를 납작하게 모은 뭉치. 높이 떠서 천천히 흐른다
+    // 한 번에 그리는 반복 물체(InstancedMesh) 하나로 모든 구름 조각을 그린다
+    const cm = new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8a96a6, flatShading: true, fog: false });
+    const blobs = []; for (let i = 0; i < 16; i++) { const n = 3 + (i % 4), cx = U.rr(-150, C.WORLD + 150), cy = U.rr(105, 135), cz = U.rr(-150, C.WORLD + 150), ry = U.rr(0, 6.3); for (let k = 0; k < n; k++) { const lx = (k - n / 2) * 5.5 + U.rr(-1.5, 1.5), lz = U.rr(-3, 3); blobs.push({ x: cx + Math.cos(ry) * lx - Math.sin(ry) * lz, y: cy + U.rr(-1, 1.5), z: cz + Math.sin(ry) * lx + Math.cos(ry) * lz, s: [U.rr(5, 8), U.rr(2.5, 3.8), U.rr(4, 6)], r: ry }); } }
+    clouds = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), cm, blobs.length); clouds.userData.sky = true; clouds.userData.blobs = blobs; clouds.frustumCulled = false;
+    scene.add(clouds); placeClouds(0);
+  }
+  const cM = new T.Matrix4(), cQ = new T.Quaternion(), cE = new T.Euler(), cV = new T.Vector3(), cS = new T.Vector3();
+  function placeClouds(dt) {
+    const bl = clouds.userData.blobs;
+    bl.forEach((b, i) => { b.x += dt * 1.6; if (b.x > C.WORLD + 170) b.x -= C.WORLD + 340; cM.compose(cV.set(b.x, b.y, b.z), cQ.setFromEuler(cE.set(0, b.r, 0)), cS.set(b.s[0], b.s[1], b.s[2])); clouds.setMatrixAt(i, cM); });
+    clouds.instanceMatrix.needsUpdate = true;
   }
   function resize() {
     if (!renderer) return;
@@ -1490,6 +1565,8 @@ LZ.CFG = {
     const g = LZ.game;
     for (const it of g.items) {
       if (!it.mesh) { it.mesh = M.item(it); it.mesh.position.set(it.x, W.height(it.x, it.z), it.z); scene.add(it.mesh); }
+      // 멀리 있는 물건은 그리지 않는다 (안개 속이라 어차피 잘 안 보임)
+      const near = U.d2(it.x, it.z, g.me.x, g.me.z) < 75 * 75 || g.me.state !== 'ground'; it.mesh.visible = near; if (!near) continue;
       const s = it.mesh.userData.spin; s.rotation.y += dt * 1.6; s.position.y = .55 + Math.sin(g.t * 2.5 + it.id * 9) * .08;
     }
   }
@@ -1633,6 +1710,9 @@ LZ.CFG = {
     camera.position.copy(camPos); if (g.shake > .01) camera.position.add(new T.Vector3((Math.random() - .5) * g.shake, (Math.random() - .5) * g.shake, (Math.random() - .5) * g.shake));
     camera.lookAt(camLook);
     sun.position.set(tx + 40, ty + 80, tz + 30); sun.target.position.set(tx, ty, tz);
+    if (sky) sky.position.copy(camera.position);
+    if (clouds && dt > 0) placeClouds(dt);
+    if (W.windTime) W.windTime.value += dt;
     LZ.FX.update(dt, W.height);
   }
   function frame(now) {

@@ -105,7 +105,7 @@
     const root = W.root = new T.Group(); scene.add(root);
     const M = LZ.M, sh = !!LZ.M.shadowOn;
     // 지형: 높이와 색(모래·풀·흙길·어두운 풀)
-    const S = C.WORLD, SEG = 120, tg = new T.PlaneGeometry(S, S, SEG, SEG); tg.rotateX(-Math.PI / 2);
+    const S = C.WORLD, SEG = sh ? 180 : 120, tg = new T.PlaneGeometry(S, S, SEG, SEG); tg.rotateX(-Math.PI / 2);
     const tp = tg.attributes.position, tc = new Float32Array(tp.count * 3), cSand = new T.Color(0xd9c58e), cGrass = new T.Color(0x5f8a43), cGrass2 = new T.Color(0x4b7536), cRoad = new T.Color(0x9b8466), cDeep = new T.Color(0x8a7a55), tmp = new T.Color();
     for (let i = 0; i < tp.count; i++) {
       const x = tp.getX(i) + S / 2, z = tp.getZ(i) + S / 2, h = W.terrainHeight(x, z); tp.setY(i, h);
@@ -165,6 +165,35 @@
     const bush = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), M.mat(0x4c7a38), W.bushes.length * 2);
     W.bushes.forEach((b, i) => { const y = W.height(b.x, b.z); for (let k = 0; k < 2; k++) { m4.compose(v.set(b.x + (k ? .5 : -.4) * b.r, y + .5 * b.r, b.z + (k ? -.3 : .3) * b.r), q.setFromEuler(e.set(k, k * 2, 0)), sc.set(b.r, b.r * .75, b.r)); bush.setMatrixAt(i * 2 + k, m4); } });
     bush.receiveShadow = sh; bush.instanceMatrix.needsUpdate = true; root.add(bush);
+    // 풀 덤불: 가는 잎 5장짜리 모양을 수천 개 (화질 낮음은 적게). 바람에 흔들리게 정점 셰이더를 조금 고친다
+    {
+      const N = sh ? 5200 : 1600, blades = 5, gp = new Float32Array(blades * 18), gc = new Float32Array(blades * 18);
+      for (let k = 0; k < blades; k++) {
+        const a = k / blades * Math.PI + (k % 2) * .4, w = .14, h = .55 + (k % 3) * .14, lx = Math.cos(a + 1.2) * .12, lz = Math.sin(a + 1.2) * .12, cx = Math.cos(a) * w, cz = Math.sin(a) * w, ox = Math.cos(a * 2.3) * .1, oz = Math.sin(a * 1.7) * .1;
+        // 앞면·뒷면을 따로 만들어(감는 순서 반대) 양쪽 모두 위를 향한 법선으로 같은 밝기가 되게 한다
+        gp.set([ox - cx, 0, oz - cz, ox + cx, 0, oz + cz, ox + lx, h, oz + lz, ox + cx, 0, oz + cz, ox - cx, 0, oz - cz, ox + lx, h, oz + lz], k * 18);
+        gc.set([.78, .82, .7, .78, .82, .7, 1.15, 1.18, .95, .78, .82, .7, .78, .82, .7, 1.15, 1.18, .95], k * 18);
+      }
+      const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.BufferAttribute(gp, 3)); gg.setAttribute('color', new T.BufferAttribute(gc, 3)); gg.computeVertexNormals();
+      const nrm = gg.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, 0, 1, 0);   // 위를 향한 법선: 양면이 같은 밝기
+      const gm = M.mat(0xffffff, { vc: true, flat: false, rough: 1 });
+      W.windTime = { value: 0 };
+      gm.onBeforeCompile = s => { s.uniforms.uWind = W.windTime; s.vertexShader = 'uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        float hh = max(position.y, 0.0); vec4 ip = instanceMatrix[3];
+        transformed.x += sin(uWind * 1.9 + ip.x * .31 + ip.z * .17) * .16 * hh;
+        transformed.z += cos(uWind * 1.4 + ip.z * .27 + ip.x * .11) * .1 * hh;
+        #endif`); };
+      const grass = new T.InstancedMesh(gg, gm, N); let n = 0;
+      for (let tries = 0; n < N && tries < N * 6; tries++) {
+        // 덤불끼리 모이도록: 가끔 새 중심을 고르고 그 주변에 뿌린다
+        const x = (tries % 7 === 0 || !grass.__c) ? (grass.__c = [U.rr(0, S), U.rr(0, S)])[0] : grass.__c[0] + U.rr(-5, 5), z = tries % 7 === 0 ? grass.__c[1] : grass.__c[1] + U.rr(-5, 5);
+        if (!W.onIsland(x, z, 16) || nearRoad(x, z) < 2.4 || W.inBuilding(x, z) || W.terrainHeight(x, z) < .05) continue;
+        const s = U.rr(.7, 1.35); m4.compose(v.set(x, W.height(x, z) - .02, z), q.setFromEuler(e.set(0, U.rr(0, 6.3), 0)), sc.set(s, s * U.rr(.8, 1.3), s)); grass.setMatrixAt(n, m4);
+        col.setHSL(.25 + U.R() * .06, .55, .4 + U.R() * .08); grass.setColorAt(n, col); n++;
+      }
+      grass.count = n; grass.receiveShadow = sh; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true; grass.frustumCulled = false; root.add(grass); W.grass = grass;
+    }
     // 자기장 벽(푸른 막)과 다음 안전지대 표시
     W.zoneWall = new T.Mesh(new T.CylinderGeometry(1, 1, 60, 96, 1, true), new T.MeshBasicMaterial({ color: 0x4a7dff, transparent: true, opacity: .28, side: T.DoubleSide, depthWrite: false }));
     W.zoneWall.position.y = 20; root.add(W.zoneWall);

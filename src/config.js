@@ -34,5 +34,7 @@ LZ.CFG = {
   UNIFORMS: [0xc0654a, 0x5f8f74, 0xc9a65a, 0x7a6a9c, 0x4f86a8, 0xb86b3c, 0x8b7d70, 0x6f8f55, 0xa98457, 0x56789a, 0xb5a14a, 0x9a6070],
   // 화질: 높음은 그림자·안티에일리어싱·높은 해상도, 낮음은 끔
   QUALITY: { high: { shadow: 2048, pixel: 1.5, aa: true, fx: 1 }, low: { shadow: 0, pixel: 1, aa: false, fx: .5 } },
+  // 화면 색: 영화식 톤 매핑 사용 여부와 노출(밝기), 빛 세기 배수, 하늘 위·중간 색, 안개(지평선) 색
+  LOOK: { tone: false, exposure: 1.25, light: 1, skyTop: 0x3f78c4, skyMid: 0x7fb0dd, fog: 0x93bcd8 },
   CAM: { height: 11.5, back: 8.5, sniperMul: 1.45, airMul: 1.8, carMul: 1.45 }
 };

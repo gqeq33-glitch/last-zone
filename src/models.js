@@ -171,6 +171,17 @@
   };
   M.chute = () => { const g = new T.Group(); const cm = M.mat(0xe0d6c4, { side: T.DoubleSide }); const can = new T.Mesh(new T.SphereGeometry(1.6, 10, 5, 0, Math.PI * 2, 0, Math.PI * .4), cm); can.position.y = 3.6; g.add(can); for (const x of [-1, 1]) for (const z of [-1, 1]) { const l = cyl(.01, .01, 2.6, M.mat(0x333333), 3); l.position.set(x * .55, 2.3, z * .55); l.rotation.set(z * .35, 0, -x * .35); g.add(l); } g.userData.canopy = cm; return g; };
   // 바닥 물건: 총은 실제 모양, 조끼·회복·탄약은 상자 모양 + 바닥 고리
+  // 여러 조각을 색 정보와 함께 한 덩어리로 합친다 (차 한 대를 몇 번 만에 그리게 해서 휴대폰에서도 가볍게)
+  M.collapse = (group, mat) => {
+    group.updateMatrixWorld(true); const inv = new T.Matrix4().copy(group.matrixWorld).invert(), parts = [];
+    group.traverse(o => { if (!o.isMesh) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()); g.applyMatrix4(new T.Matrix4().multiplyMatrices(inv, o.matrixWorld)); parts.push([g, o.material.color, o.material.emissive]); });
+    let n = 0; for (const [g] of parts) n += g.attributes.position.count;
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3); let k = 0;
+    for (const [g, c, em] of parts) { const cnt = g.attributes.position.count; pos.set(g.attributes.position.array, k * 3); nor.set(g.attributes.normal.array, k * 3); const r = Math.min(1, c.r + (em ? em.r : 0)), gg = Math.min(1, c.g + (em ? em.g : 0)), b = Math.min(1, c.b + (em ? em.b : 0)); for (let i = 0; i < cnt; i++) { col[(k + i) * 3] = r; col[(k + i) * 3 + 1] = gg; col[(k + i) * 3 + 2] = b; } k += cnt; g.dispose(); }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.computeBoundingSphere();
+    return new T.Mesh(geo, mat);
+  };
+  let itemMat = null;
   M.item = (it) => {
     const g = new T.Group(), spin = new T.Group(); g.add(spin);
     let col = 0xffffff;
@@ -179,6 +190,9 @@
     else if (it.t === 'ammo') { col = 0xe8d9a8; spin.add(box(.34, .22, .22, M.mat(0x5b6b3c))); spin.add(at(box(.3, .04, .2, M.mat(0xe0c060, { metal: .5, rough: .4 })), 0, .13, 0)); }
     else if (it.t === 'box') { col = 0xffd166; const b = box(.8, .55, .55, M.mat(0xc9a14a, { rough: .6 })); spin.add(b); spin.add(at(box(.82, .08, .57, M.mat(0x6b4a12)), 0, .1, 0)); }
     else { col = it.t === 'drink' ? 0x7fd8ff : 0xff7a7a; spin.add(box(.32, it.t === 'kit' ? .26 : .18, it.t === 'drink' ? .14 : .24, M.mat(it.t === 'drink' ? 0x3a8fd9 : 0xf4f1e8))); const cr = M.mat(it.t === 'drink' ? 0xffffff : 0xd94a4a); spin.add(at(box(.18, .05, .01, cr), 0, 0, (it.t === 'drink' ? .07 : .12) + .006)); spin.add(at(box(.05, .18, .01, cr), 0, 0, (it.t === 'drink' ? .07 : .12) + .006)); }
+    // 조각을 한 덩어리로 합쳐 물건 하나를 한 번에 그린다 (바닥 물건이 수백 개라 그리기 횟수가 크게 준다)
+    if (!itemMat || itemMat.__q !== Q) { itemMat = M.mat(0xffffff, { vc: true, rough: .55, metal: .1 }); itemMat.__q = Q; }
+    const one = M.collapse(spin, itemMat); while (spin.children.length) spin.remove(spin.children[0]); spin.add(one);
     spin.position.y = .55;
     const ring = new T.Mesh(new T.RingGeometry(.42, .55, 20), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .55, side: T.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = .04; g.add(ring);

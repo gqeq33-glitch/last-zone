@@ -9,6 +9,7 @@
   /* ---------- 모양 ---------- */
   const box = (w, h, d, m) => new T.Mesh(new T.BoxGeometry(w, h, d), m);
   const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+  const collapse = (g, m) => M.collapse(g, m);
   V.model = color => {
     const g = new T.Group(), body = new T.Group(); g.add(body);
     const paint = M.mat(color, { rough: .55, metal: .15 }), dark = M.mat(0x2b2e30), metal = M.mat(0x8d9399, { rough: .35, metal: .6 }), seat = M.mat(0x5a4636), tire = M.mat(0x1d1f21, { rough: 1 }), hub = M.mat(0xb8bcc0, { rough: .4, metal: .5 });
@@ -40,8 +41,12 @@
       for (let k = 0; k < 3; k++) { const tread = box(.36, .07, .16, dark); tread.rotation.x = k * Math.PI / 3; w.add(tread); }
       wheels.push(w); if (front) steer.push(pivot);
     }
+    // 조각들을 합친다: 몸체 1덩어리 + 바퀴 4개
+    const vm = M.mat(0xffffff, { vc: true, rough: .6, metal: .15 });
+    const bodyMesh = collapse(body, vm); g.remove(body); const b2 = new T.Group(); b2.add(bodyMesh); g.add(b2);
+    const wheels2 = wheels.map(w => { const p = w.parent, m = collapse(w, vm); p.remove(w); const ng = new T.Group(); ng.add(m); p.add(ng); return ng; });
     g.traverse(o => { if (o.isMesh) { o.castShadow = !!M.shadowOn; o.receiveShadow = !!M.shadowOn; } });
-    g.userData = { body, wheels, steer, paint };
+    g.userData = { body: b2, wheels: wheels2, steer, mat: vm };
     return g;
   };
 
